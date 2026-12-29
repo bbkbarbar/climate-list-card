@@ -1,2 +1,5 @@
-# climate-list-card
-HA climate list card
+{
+  "name": "Climate List Card",
+  "render_readme": true,
+  "filename": "climate-list-card.js"
+}
