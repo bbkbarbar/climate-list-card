@@ -8,6 +8,8 @@ const HVAC_META = {
   heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
 };
 
+const MODE_ORDER = ["heat", "fan_only", "dry", "cool", "off", "auto", "heat_cool"];
+
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
 class ClimateListCard extends HTMLElement {
@@ -196,14 +198,24 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _sortModes(modes) {
+    const rank = (m) => {
+      const idx = MODE_ORDER.indexOf(String(m).toLowerCase());
+      return idx === -1 ? MODE_ORDER.length : idx;
+    };
+    return [...modes].sort((a, b) => rank(a) - rank(b));
+  }
+
   _getVisibleModes(modes, currentMode) {
     const hidden = this._config?.hidden_modes;
-    if (!hidden || hidden.size === 0) return modes;
-    return modes.filter((m) => {
-      const norm = String(m).toLowerCase();
-      if (norm === String(currentMode).toLowerCase()) return true;
-      return !hidden.has(norm);
-    });
+    const filtered = !hidden || hidden.size === 0
+      ? modes
+      : modes.filter((m) => {
+          const norm = String(m).toLowerCase();
+          if (norm === String(currentMode).toLowerCase()) return true;
+          return !hidden.has(norm);
+        });
+    return this._sortModes(filtered);
   }
 
   _getGlowMode(mode, currentTemp, targetTemp) {
@@ -285,17 +297,17 @@ class ClimateListCard extends HTMLElement {
           border-color: rgba(255, 112, 67, 0.45);
           color: #ff9e80;
         }
-        .bulk-btn[data-bulk="cool"] {
-          border-color: rgba(41, 182, 246, 0.45);
-          color: #81d4fa;
+        .bulk-btn[data-bulk="fan_only"] {
+          border-color: rgba(0, 172, 193, 0.48);
+          color: #80deea;
         }
         .bulk-btn[data-bulk="dry"] {
           border-color: rgba(212, 163, 115, 0.5);
           color: #ebd0b0;
         }
-        .bulk-btn[data-bulk="fan_only"] {
-          border-color: rgba(0, 172, 193, 0.48);
-          color: #80deea;
+        .bulk-btn[data-bulk="cool"] {
+          border-color: rgba(41, 182, 246, 0.45);
+          color: #81d4fa;
         }
         .bulk-btn[data-bulk="off"] {
           border-color: rgba(158, 158, 158, 0.4);
@@ -518,9 +530,9 @@ class ClimateListCard extends HTMLElement {
                 ? `
               <div class="bulk-actions">
                 <button type="button" class="bulk-btn" data-bulk="heat" title="Összes fűtés"><ha-icon icon="mdi:fire"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="cool" title="Összes hűtés"><ha-icon icon="mdi:snowflake"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="dry" title="Összes párátlanítás"><ha-icon icon="mdi:water-percent"></ha-icon></button>
                 <button type="button" class="bulk-btn" data-bulk="fan_only" title="Összes ventilátor"><ha-icon icon="mdi:fan"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="dry" title="Összes párátlanítás"><ha-icon icon="mdi:water-percent"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="cool" title="Összes hűtés"><ha-icon icon="mdi:snowflake"></ha-icon></button>
                 <button type="button" class="bulk-btn" data-bulk="off" title="Összes kikapcsolása"><ha-icon icon="mdi:power"></ha-icon></button>
               </div>
             `
@@ -702,5 +714,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "climate-list-card",
   name: "Climate List Card",
-  description: "Kompakt, tetszőleges számú klímaentitást kezelő kártya.",
+  description: "Kompakt, tetszőleges számú klíma-entitást kezelő kártya.",
 });
