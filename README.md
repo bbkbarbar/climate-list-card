@@ -42,6 +42,9 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `unit_of_measurement` | `string` | `null` | A `temp_unit` aliasként működő alternatív neve. |
 | `dim_inactive_temp` | `boolean` | `true` | Halványítja a hőfok-szabályzót, ha a klíma `off` állapotban van. |
 | `show_bulk_actions` | `boolean` | `true` | Megjeleníti a fejlécben a csoportos üzemmódváltó gombokat. |
+| `exclude_from_bulk` | `boolean` | `false` | Az adott klíma entitás teljesen kimarad az összes bulk-gombból. |
+| `bulk_exclude_modes` | `list` | `[]` | Csak a megadott módok (pl. off) bulk-kapcsolója hagyja ki, a többi (pl. heat / cool) érintheti. |
+| `bulk_exclude_entities` | `list` | `[]` | (Kártya szinten) Lista azokról az entitásokról, amik kimaradnak. |
 | `mode_control` | `string` | `"select"` | Üzemmód-választó típusa: `"select"` (legördülő) vagy `"buttons"` (színezett ikon-gombok). |
 | `layout_mode` | `string` | `"auto"` | Elrendezés: `"auto"`, `"row"` vagy `"stacked"`. |
 | `force_row` | `boolean` | `null` | Ha `true`, kényszeríti a `row` elrendezést; ha `false`, a `stacked` elrendezést. |
@@ -164,6 +167,7 @@ entities:
   - entity: climate.mobilklima_paratlanito
     name: Párátlanító
     hide_temp_control: true
+    exclude_from_bulk: true
     glow_ignore_temp: true
     # glow_ignore_temp_modes:
     #   - cool
