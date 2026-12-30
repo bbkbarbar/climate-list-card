@@ -99,32 +99,14 @@ class ClimateListCard extends HTMLElement {
 
   getGridOptions() {
     const count = this._config?.entities?.length ?? 1;
-    const scale = this._config?.scale ?? 1;
     const hasTitle = Boolean(this._config?.title);
     const offset = Number(this._config?.rows_offset ?? 0);
-  
-    // Ha már van mért magasság, abból számolunk (Sections ~56px/sor körüli léptékkel)
-    const measuredHeight = this._measuredHeight;
-    let baseRows;
-  
-    if (this._config?.auto_rows !== false && measuredHeight > 0) {
-      baseRows = Math.max(1, Math.round(measuredHeight / 56));
-    } else {
-      const rowPx = this._config?.row_height
-        ? this._config.row_height
-        : Math.round((this._config?.compact ? 34 : 40) * scale);
-      const headerPx = hasTitle ? Math.round(28 * scale) : 0;
-      const gapsPx = Math.max(0, count - 1) * Math.round(6 * scale) + Math.round(16 * scale);
-      baseRows = Math.max(2, Math.round((headerPx + count * rowPx + gapsPx) / 56));
-    }
-  
-    const rows = Math.max(1, baseRows + (Number.isFinite(offset) ? offset : 0));
-  
+    const rows = Math.max(1, count + (hasTitle ? 1 : 0) + (Number.isFinite(offset) ? offset : 0));
+
     return {
+      columns: "full",
       rows,
       min_rows: 1,
-      columns: "full",
-      min_columns: 6,
     };
   }
 
