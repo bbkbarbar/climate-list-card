@@ -883,9 +883,9 @@ class ClimateListCard extends HTMLElement {
           padding: calc(6px * var(--clc-scale)) calc(8px * var(--clc-scale));
           gap: calc(6px * var(--clc-scale));
         }
-        .info { grid-area: info; }
-        .temp-ctrl { grid-area: temp; justify-self: end; }
-        .mode-wrap { grid-area: mode; justify-self: end; }
+        .info { grid-area: info; align-self: center; }
+        .temp-ctrl { grid-area: temp; justify-self: end; align-self: center; }
+        .mode-wrap { grid-area: mode; justify-self: end; align-self: center; }
 
         @container (max-width: 519px) {
           ha-card:not(.force-row) .row {
@@ -898,6 +898,9 @@ class ClimateListCard extends HTMLElement {
           ha-card:not(.force-row) .row.no-temp {
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-areas: "info mode";
+          }
+          ha-card:not(.force-row) .info {
+            align-self: center;
           }
           ha-card:not(.force-row) .mode-wrap {
             justify-self: stretch;
@@ -928,6 +931,9 @@ class ClimateListCard extends HTMLElement {
               "info"
               "mode";
           }
+          ha-card:not(.force-row) .info {
+            align-self: center;
+          }
           ha-card:not(.force-row) .temp-ctrl {
             justify-self: stretch;
             justify-content: space-between;
@@ -950,6 +956,9 @@ class ClimateListCard extends HTMLElement {
         ha-card.force-stacked .row.no-temp {
           grid-template-columns: minmax(0, 1fr) auto;
           grid-template-areas: "info mode";
+        }
+        ha-card.force-stacked .info {
+          align-self: center;
         }
         ha-card.force-stacked .mode-wrap {
           justify-self: stretch;
@@ -1027,6 +1036,7 @@ class ClimateListCard extends HTMLElement {
         .info {
           display: flex;
           align-items: center;
+          align-self: center;
           gap: calc(8px * var(--clc-scale));
           min-width: 0;
           cursor: pointer;
@@ -1046,6 +1056,9 @@ class ClimateListCard extends HTMLElement {
           --mdc-icon-size: calc(16px * var(--clc-icon-scale));
         }
         .text {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
           min-width: 0;
           line-height: 1.15;
         }
