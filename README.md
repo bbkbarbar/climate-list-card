@@ -139,4 +139,4 @@ Opcionális háttérgrafikon (sparkline) hozzáadása a klíma sorához/kártyá
 
 **Technikai megjegyzések**
 - A history lekérdezéseket memóriában cache-elni kell `entity_id + hours` kulccsal és TTL-lel, ne kérdezze le újra a teljes ablakot minden `hass.states` frissítésnél.
-- Referencia / ötletforrás: a másik kártya meglévő hőmérséklet-sparkline megvalósítása.
+- Referencia / ötletforrás: a [Room Thermostat kártyán](https://github.com/bbkbarbar/room-thermostat) meglévő hőmérséklet-sparkline megvalósítása.
