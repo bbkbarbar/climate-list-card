@@ -49,6 +49,11 @@ class ClimateListCard extends HTMLElement {
       ].map((m) => String(m).toLowerCase())
     );
 
+    const rowsOffset =
+      config.rows_offset !== undefined && Number.isFinite(Number(config.rows_offset))
+        ? Number(config.rows_offset)
+        : 0;
+
     this._config = {
       title: config.title ?? "Klímák",
       entities: config.entities.map((item) =>
@@ -58,9 +63,12 @@ class ClimateListCard extends HTMLElement {
       compact: config.compact ?? true,
       active_glow: config.active_glow ?? true,
       glow_intensity: glowIntensity,
+      dim_inactive_temp: config.dim_inactive_temp ?? true,
+      show_bulk_actions: config.show_bulk_actions ?? true,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
       hidden_modes: hiddenModes,
       step: config.step !== undefined ? Number(config.step) : 1,
+      rows_offset: rowsOffset,
       scale,
       font_scale: fontScale,
       icon_scale: iconScale,
@@ -99,7 +107,7 @@ class ClimateListCard extends HTMLElement {
 
   getGridOptions() {
     const count = this._config?.entities?.length ?? 1;
-    const hasTitle = Boolean(this._config?.title);
+    const hasTitle = Boolean(this._config?.title) || Boolean(this._config?.show_bulk_actions);
     const offset = Number(this._config?.rows_offset ?? 0);
     const rows = Math.max(1, count + (hasTitle ? 1 : 0) + (Number.isFinite(offset) ? offset : 0));
 
@@ -175,6 +183,29 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _bulkSetMode(mode) {
+    if (!this._hass || !this._config) return;
+    this._config.entities.forEach((rawItem) => {
+      const item = this._entityConfig(rawItem);
+      const stateObj = this._hass.states[item.entity];
+      if (!stateObj) return;
+      const modes = stateObj.attributes.hvac_modes || [];
+      if (modes.includes(mode)) {
+        this._setHvacMode(item.entity, mode);
+      }
+    });
+  }
+
+  _bulkAdjustTemp(delta) {
+    if (!this._hass || !this._config) return;
+    this._config.entities.forEach((rawItem) => {
+      const item = this._entityConfig(rawItem);
+      const stateObj = this._hass.states[item.entity];
+      if (!stateObj) return;
+      this._adjustTemp(item.entity, delta, item);
+    });
+  }
+
   _getVisibleModes(modes, currentMode) {
     const hidden = this._config?.hidden_modes;
     if (!hidden || hidden.size === 0) return modes;
@@ -193,7 +224,7 @@ class ClimateListCard extends HTMLElement {
 
     if (mode === "heat" && cur < tgt) return "heat";
     if (mode === "cool" && cur > tgt) return "cool";
-    if (mode === "dry" && cur <= tgt) return "dry";
+    if (mode === "dry" && cur >= tgt) return "dry";
     return null;
   }
 
@@ -220,10 +251,60 @@ class ClimateListCard extends HTMLElement {
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: calc(8px * var(--clc-scale));
           font-size: calc(1rem * var(--clc-font-scale));
           font-weight: 600;
           padding: 0 2px calc(8px * var(--clc-scale)) 2px;
           color: var(--primary-text-color);
+        }
+        .title-text {
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .bulk-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: calc(4px * var(--clc-scale));
+          flex-shrink: 0;
+        }
+        .bulk-btn {
+          height: calc(26px * var(--clc-scale));
+          min-width: calc(26px * var(--clc-scale));
+          padding: 0 calc(6px * var(--clc-scale));
+          border-radius: calc(7px * var(--clc-scale));
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: rgba(255, 255, 255, 0.06);
+          color: var(--primary-text-color);
+          font-size: calc(0.76rem * var(--clc-font-scale));
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .bulk-btn:hover {
+          background: rgba(255, 255, 255, 0.14);
+        }
+        .bulk-btn:active {
+          transform: scale(0.95);
+        }
+        .bulk-btn[data-bulk="heat"] {
+          border-color: rgba(255, 112, 67, 0.45);
+          color: #ff9e80;
+        }
+        .bulk-btn[data-bulk="cool"] {
+          border-color: rgba(41, 182, 246, 0.45);
+          color: #81d4fa;
+        }
+        .bulk-btn[data-bulk="off"] {
+          border-color: rgba(158, 158, 158, 0.4);
+          color: #cfd8dc;
+        }
+        .bulk-btn ha-icon {
+          --mdc-icon-size: calc(14px * var(--clc-icon-scale));
         }
         .rows {
           display: flex;
@@ -340,6 +421,13 @@ class ClimateListCard extends HTMLElement {
           background: rgba(0, 0, 0, 0.22);
           border-radius: calc(8px * var(--clc-scale));
           padding: calc(2px * var(--clc-scale));
+          transition: opacity 0.2s ease;
+        }
+        .temp-ctrl.dimmed {
+          opacity: 0.45;
+        }
+        .temp-ctrl.dimmed:hover {
+          opacity: 0.85;
         }
         .temp-btn {
           width: calc(28px * var(--clc-scale));
@@ -422,7 +510,28 @@ class ClimateListCard extends HTMLElement {
         .mode-btn[data-mode="heat_cool"] { --mode-color: #43a047; }
       </style>
       <ha-card class="${compactClass}">
-        ${cfg.title ? `<div class="header"><span class="title-text"></span></div>` : ""}
+        ${
+          cfg.title || cfg.show_bulk_actions
+            ? `
+          <div class="header">
+            <span class="title-text"></span>
+            ${
+              cfg.show_bulk_actions
+                ? `
+              <div class="bulk-actions">
+                <button type="button" class="bulk-btn bulk-dec" title="Összes célhőmérséklet csökkentése">−</button>
+                <button type="button" class="bulk-btn bulk-inc" title="Összes célhőmérséklet növelése">+</button>
+                <button type="button" class="bulk-btn" data-bulk="heat" title="Összes fűtés"><ha-icon icon="mdi:fire"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="cool" title="Összes hűtés"><ha-icon icon="mdi:snowflake"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="off" title="Összes kikapcsolása"><ha-icon icon="mdi:power"></ha-icon></button>
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `
+            : ""
+        }
         <div class="rows"></div>
       </ha-card>
     `;
@@ -430,6 +539,14 @@ class ClimateListCard extends HTMLElement {
     if (cfg.title) {
       const titleEl = this.shadowRoot.querySelector(".title-text");
       if (titleEl) titleEl.textContent = cfg.title;
+    }
+
+    if (cfg.show_bulk_actions) {
+      this.shadowRoot.querySelector(".bulk-dec")?.addEventListener("click", () => this._bulkAdjustTemp(-1));
+      this.shadowRoot.querySelector(".bulk-inc")?.addEventListener("click", () => this._bulkAdjustTemp(1));
+      this.shadowRoot.querySelectorAll(".bulk-btn[data-bulk]").forEach((btn) => {
+        btn.addEventListener("click", () => this._bulkSetMode(btn.dataset.bulk));
+      });
     }
 
     const rowsEl = this.shadowRoot.querySelector(".rows");
@@ -499,6 +616,7 @@ class ClimateListCard extends HTMLElement {
     const subEl = row.querySelector(".sub");
     const iconEl = row.querySelector(".icon-wrap ha-icon");
     const iconWrapEl = row.querySelector(".icon-wrap");
+    const tempCtrlEl = row.querySelector(".temp-ctrl");
     const targetEl = row.querySelector(".target-temp");
     const modeWrapEl = row.querySelector(".mode-wrap");
 
@@ -506,6 +624,7 @@ class ClimateListCard extends HTMLElement {
       nameEl.textContent = itemCfg.name || entityId;
       subEl.textContent = "Nem elérhető";
       targetEl.textContent = "—";
+      tempCtrlEl?.classList.remove("dimmed");
       row.classList.remove("glow-heat", "glow-cool", "glow-dry");
       return;
     }
@@ -530,6 +649,9 @@ class ClimateListCard extends HTMLElement {
     iconEl.setAttribute("icon", itemCfg.icon || meta.icon);
     iconWrapEl.style.color = mode === "off" ? "var(--secondary-text-color)" : meta.color;
     targetEl.textContent = this._formatTemp(targetTemp);
+
+    const shouldDimTemp = this._config.dim_inactive_temp && mode === "off";
+    tempCtrlEl?.classList.toggle("dimmed", shouldDimTemp);
 
     const glowMode = this._getGlowMode(mode, currentTemp, targetTemp);
     row.classList.toggle("glow-heat", glowMode === "heat");
@@ -584,5 +706,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "climate-list-card",
   name: "Climate List Card",
-  description: "Kompakt, tetszőleges számú klíma-entitást kezelő kártya.",
+  description: "Kompakt, tetszőleges számú klímaentitást kezelő kártya.",
 });
