@@ -1,12 +1,14 @@
 const HVAC_META = {
+  off: { label: "Ki", icon: "mdi:power", color: "#757575" },
   heat: { label: "Fűtés", icon: "mdi:fire", color: "#ff7043" },
   cool: { label: "Hűtés", icon: "mdi:snowflake", color: "#29b6f6" },
-  heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#ab47bc" },
-  auto: { label: "Auto", icon: "mdi:thermostat-auto", color: "#ab47bc" },
-  dry: { label: "Párátlanítás", icon: "mdi:water-percent", color: "#26a69a" },
-  fan_only: { label: "Ventilátor", icon: "mdi:fan", color: "#78909c" },
-  off: { label: "Ki", icon: "mdi:power", color: "#757575" },
+  fan_only: { label: "Ventilátor", icon: "mdi:fan", color: "#00acc1" },
+  dry: { label: "Párátlanítás", icon: "mdi:water-percent", color: "#d4a373" },
+  auto: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
+  heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
 };
+
+const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
 class ClimateListCard extends HTMLElement {
   constructor() {
@@ -23,6 +25,27 @@ class ClimateListCard extends HTMLElement {
       throw new Error("Add meg a 'entities' listát legalább egy climate entitással.");
     }
 
+    const rawScale = Number(config.scale ?? 1);
+    const scale = Number.isFinite(rawScale) ? clamp(rawScale, 0.7, 3.0) : 1;
+
+    const rawFontScale = Number(config.font_scale ?? scale);
+    const fontScale = Number.isFinite(rawFontScale) ? clamp(rawFontScale, 0.7, 3.0) : scale;
+
+    const rawIconScale = Number(config.icon_scale ?? scale);
+    const iconScale = Number.isFinite(rawIconScale) ? clamp(rawIconScale, 0.7, 3.0) : scale;
+
+    const rowHeight =
+      config.row_height !== undefined && config.row_height !== null && config.row_height !== ""
+        ? clamp(Number(config.row_height), 28, 200)
+        : null;
+
+    const hiddenModes = new Set(
+      [
+        ...(Array.isArray(config.hidden_modes) ? config.hidden_modes : []),
+        ...(Array.isArray(config.exclude_modes) ? config.exclude_modes : []),
+      ].map((m) => String(m).toLowerCase())
+    );
+
     this._config = {
       title: config.title ?? "Klímák",
       entities: config.entities.map((item) =>
@@ -31,10 +54,29 @@ class ClimateListCard extends HTMLElement {
       show_current_temp: config.show_current_temp ?? true,
       compact: config.compact ?? true,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
-      step: config.step,
+      hidden_modes: hiddenModes,
+      step: config.step !== undefined ? Number(config.step) : undefined,
+      scale,
+      font_scale: fontScale,
+      icon_scale: iconScale,
+      row_height: rowHeight,
     };
 
+    this._applyHostScale();
     this._render();
+  }
+
+  _applyHostScale() {
+    if (!this._config) return;
+    const cfg = this._config;
+    const rowMinHeight = cfg.row_height
+      ? `${cfg.row_height}px`
+      : `${Math.round((cfg.compact ? 34 : 40) * cfg.scale)}px`;
+
+    this.style.setProperty("--clc-scale", String(cfg.scale));
+    this.style.setProperty("--clc-font-scale", String(cfg.font_scale));
+    this.style.setProperty("--clc-icon-scale", String(cfg.icon_scale));
+    this.style.setProperty("--clc-row-min-h", rowMinHeight);
   }
 
   set hass(hass) {
@@ -44,13 +86,15 @@ class ClimateListCard extends HTMLElement {
 
   getCardSize() {
     const count = this._config?.entities?.length ?? 1;
-    const rowHeight = this._config?.compact ? 0.85 : 1.1;
-    return Math.max(1, Math.ceil(count * rowHeight + 0.6));
+    const scale = this._config?.scale ?? 1;
+    const baseRow = this._config?.compact ? 0.85 : 1.1;
+    return Math.max(1, Math.ceil((count * baseRow + 0.6) * scale));
   }
 
   getGridOptions() {
     const count = this._config?.entities?.length ?? 1;
-    const rows = Math.max(2, count + (this._config?.title ? 1 : 0));
+    const scale = this._config?.scale ?? 1;
+    const rows = Math.max(2, Math.ceil((count + (this._config?.title ? 1 : 0)) * scale));
     return {
       rows,
       min_rows: rows,
@@ -64,12 +108,13 @@ class ClimateListCard extends HTMLElement {
   }
 
   _getStep(stateObj, itemCfg) {
-    return (
+    const rawStep =
       itemCfg.step ??
       this._config.step ??
       stateObj?.attributes?.target_temp_step ??
-      0.5
-    );
+      0.5;
+    const numStep = Number(rawStep);
+    return Number.isFinite(numStep) && numStep > 0 ? numStep : 0.5;
   }
 
   _formatTemp(val) {
@@ -84,9 +129,9 @@ class ClimateListCard extends HTMLElement {
     if (!stateObj) return;
 
     const step = this._getStep(stateObj, itemCfg);
-    const minTemp = stateObj.attributes.min_temp ?? 10;
-    const maxTemp = stateObj.attributes.max_temp ?? 35;
-    const currentTarget =
+    const minTemp = Number(stateObj.attributes.min_temp ?? 10);
+    const maxTemp = Number(stateObj.attributes.max_temp ?? 35);
+    const baseTemp =
       this._pendingTemps.get(entityId) ??
       stateObj.attributes.temperature ??
       stateObj.attributes.target_temp_high ??
@@ -94,7 +139,7 @@ class ClimateListCard extends HTMLElement {
 
     const nextTemp = Math.min(
       maxTemp,
-      Math.max(minTemp, Math.round((currentTarget + delta * step) * 10) / 10)
+      Math.max(minTemp, Math.round((Number(baseTemp) + delta * step) * 10) / 10)
     );
 
     this._pendingTemps.set(entityId, nextTemp);
@@ -127,57 +172,72 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _getVisibleModes(modes, currentMode) {
+    const hidden = this._config?.hidden_modes;
+    if (!hidden || hidden.size === 0) return modes;
+    return modes.filter((m) => {
+      const norm = String(m).toLowerCase();
+      if (norm === String(currentMode).toLowerCase()) return true;
+      return !hidden.has(norm);
+    });
+  }
+
   _render() {
     if (!this._config) return;
-    const compactClass = this._config.compact ? "compact" : "";
+    const cfg = this._config;
+    const compactClass = cfg.compact ? "compact" : "";
 
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
+          --clc-scale: 1;
+          --clc-font-scale: var(--clc-scale);
+          --clc-icon-scale: var(--clc-scale);
+          --clc-row-min-h: 34px;
         }
         ha-card {
-          padding: 10px 12px;
+          padding: calc(10px * var(--clc-scale)) calc(12px * var(--clc-scale));
           overflow: hidden;
         }
         .header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          font-size: 1rem;
+          font-size: calc(1rem * var(--clc-font-scale));
           font-weight: 600;
-          padding: 0 2px 8px 2px;
+          padding: 0 2px calc(8px * var(--clc-scale)) 2px;
           color: var(--primary-text-color);
         }
         .rows {
           display: flex;
           flex-direction: column;
-          gap: 4px;
+          gap: calc(4px * var(--clc-scale));
         }
         .row {
           display: grid;
           grid-template-columns: minmax(110px, 1fr) auto auto;
           align-items: center;
-          gap: 8px;
-          padding: 5px 8px;
-          border-radius: 10px;
+          gap: calc(8px * var(--clc-scale));
+          padding: calc(5px * var(--clc-scale)) calc(8px * var(--clc-scale));
+          border-radius: calc(10px * var(--clc-scale));
           background: rgba(255, 255, 255, 0.04);
-          min-height: 40px;
+          min-height: var(--clc-row-min-h);
         }
         .compact .row {
-          padding: 3px 6px;
-          min-height: 34px;
-          gap: 6px;
+          padding: calc(3px * var(--clc-scale)) calc(6px * var(--clc-scale));
+          gap: calc(6px * var(--clc-scale));
         }
         .info {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: calc(8px * var(--clc-scale));
           min-width: 0;
+          cursor: pointer;
         }
         .icon-wrap {
-          width: 28px;
-          height: 28px;
+          width: calc(28px * var(--clc-scale));
+          height: calc(28px * var(--clc-scale));
           border-radius: 50%;
           display: flex;
           align-items: center;
@@ -185,15 +245,16 @@ class ClimateListCard extends HTMLElement {
           background: rgba(255, 255, 255, 0.08);
           flex-shrink: 0;
         }
-        .icon-wrap ha-icon {
-          --mdc-icon-size: 16px;
+        .icon-wrap ha-icon,
+        .mode-btn ha-icon {
+          --mdc-icon-size: calc(16px * var(--clc-icon-scale));
         }
         .text {
           min-width: 0;
           line-height: 1.15;
         }
         .name {
-          font-size: 0.9rem;
+          font-size: calc(0.9rem * var(--clc-font-scale));
           font-weight: 500;
           white-space: nowrap;
           overflow: hidden;
@@ -201,7 +262,7 @@ class ClimateListCard extends HTMLElement {
           color: var(--primary-text-color);
         }
         .sub {
-          font-size: 0.74rem;
+          font-size: calc(0.74rem * var(--clc-font-scale));
           color: var(--secondary-text-color);
           white-space: nowrap;
           overflow: hidden;
@@ -210,19 +271,19 @@ class ClimateListCard extends HTMLElement {
         .temp-ctrl {
           display: inline-flex;
           align-items: center;
-          gap: 2px;
+          gap: calc(2px * var(--clc-scale));
           background: rgba(0, 0, 0, 0.22);
-          border-radius: 8px;
-          padding: 2px;
+          border-radius: calc(8px * var(--clc-scale));
+          padding: calc(2px * var(--clc-scale));
         }
         .temp-btn {
-          width: 28px;
-          height: 28px;
+          width: calc(28px * var(--clc-scale));
+          height: calc(28px * var(--clc-scale));
           border: 0;
-          border-radius: 6px;
+          border-radius: calc(6px * var(--clc-scale));
           background: transparent;
           color: var(--primary-text-color);
-          font-size: 1.05rem;
+          font-size: calc(1.05rem * var(--clc-font-scale));
           line-height: 1;
           cursor: pointer;
           display: inline-flex;
@@ -230,8 +291,8 @@ class ClimateListCard extends HTMLElement {
           justify-content: center;
         }
         .compact .temp-btn {
-          width: 26px;
-          height: 26px;
+          width: calc(26px * var(--clc-scale));
+          height: calc(26px * var(--clc-scale));
         }
         .temp-btn:hover {
           background: rgba(255, 255, 255, 0.12);
@@ -240,55 +301,74 @@ class ClimateListCard extends HTMLElement {
           transform: scale(0.95);
         }
         .target-temp {
-          min-width: 42px;
+          min-width: calc(42px * var(--clc-scale));
           text-align: center;
-          font-size: 0.88rem;
+          font-size: calc(0.88rem * var(--clc-font-scale));
           font-weight: 600;
           font-variant-numeric: tabular-nums;
           color: var(--primary-text-color);
         }
         .mode-select {
-          height: 30px;
-          border-radius: 8px;
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.16));
+          height: calc(30px * var(--clc-scale));
+          border-radius: calc(8px * var(--clc-scale));
+          border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.16));
           background: var(--card-background-color, #1c1c1c);
           color: var(--primary-text-color);
-          font-size: 0.78rem;
-          padding: 0 6px;
+          font-size: calc(0.78rem * var(--clc-font-scale));
+          padding: 0 calc(6px * var(--clc-scale));
           cursor: pointer;
         }
         .mode-buttons {
           display: inline-flex;
-          gap: 2px;
+          gap: calc(4px * var(--clc-scale));
         }
         .mode-btn {
-          width: 28px;
-          height: 28px;
-          border-radius: 7px;
-          border: 0;
-          background: rgba(255, 255, 255, 0.06);
-          color: var(--secondary-text-color);
+          --mode-color: var(--accent-color, #03a9f4);
+          width: calc(30px * var(--clc-scale));
+          height: calc(30px * var(--clc-scale));
+          border-radius: calc(8px * var(--clc-scale));
+          border: 1px solid color-mix(in srgb, var(--mode-color) 35%, transparent);
+          background: color-mix(in srgb, var(--mode-color) 16%, transparent);
+          color: color-mix(in srgb, var(--mode-color) 85%, #ffffff);
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .mode-btn:hover {
+          background: color-mix(in srgb, var(--mode-color) 28%, transparent);
+        }
+        .mode-btn:active {
+          transform: scale(0.95);
         }
         .mode-btn.active {
-          background: var(--accent-color, #03a9f4);
-          color: #fff;
+          background: var(--mode-color);
+          border-color: var(--mode-color);
+          color: #ffffff;
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--mode-color) 40%, transparent);
         }
-        .mode-btn ha-icon {
-          --mdc-icon-size: 16px;
-        }
+        .mode-btn[data-mode="off"] { --mode-color: #757575; }
+        .mode-btn[data-mode="heat"] { --mode-color: #ff7043; }
+        .mode-btn[data-mode="cool"] { --mode-color: #29b6f6; }
+        .mode-btn[data-mode="fan_only"] { --mode-color: #00acc1; }
+        .mode-btn[data-mode="dry"] { --mode-color: #d4a373; }
+        .mode-btn[data-mode="auto"],
+        .mode-btn[data-mode="heat_cool"] { --mode-color: #43a047; }
       </style>
       <ha-card class="${compactClass}">
-        ${this._config.title ? `<div class="header"><span>${this._config.title}</span></div>` : ""}
+        ${cfg.title ? `<div class="header"><span class="title-text"></span></div>` : ""}
         <div class="rows"></div>
       </ha-card>
     `;
 
+    if (cfg.title) {
+      const titleEl = this.shadowRoot.querySelector(".title-text");
+      if (titleEl) titleEl.textContent = cfg.title;
+    }
+
     const rowsEl = this.shadowRoot.querySelector(".rows");
-    this._config.entities.forEach((rawItem, idx) => {
+    cfg.entities.forEach((rawItem, idx) => {
       const item = this._entityConfig(rawItem);
       const row = document.createElement("div");
       row.className = "row";
@@ -371,7 +451,8 @@ class ClimateListCard extends HTMLElement {
       this._pendingTemps.get(entityId) ??
       stateObj.attributes.temperature ??
       stateObj.attributes.target_temp_high;
-    const modes = stateObj.attributes.hvac_modes || [];
+    const allModes = stateObj.attributes.hvac_modes || [];
+    const modes = this._getVisibleModes(allModes, mode);
 
     nameEl.textContent = itemCfg.name || stateObj.attributes.friendly_name || entityId;
     const parts = [meta.label];
@@ -384,44 +465,44 @@ class ClimateListCard extends HTMLElement {
     iconWrapEl.style.color = mode === "off" ? "var(--secondary-text-color)" : meta.color;
     targetEl.textContent = this._formatTemp(targetTemp);
 
+    const signature = `${this._config.mode_control}|${mode}|${modes.join(",")}`;
+    if (modeWrapEl.dataset.sig === signature) return;
+    modeWrapEl.dataset.sig = signature;
+
     if (this._config.mode_control === "buttons") {
-      const signature = `${mode}|${modes.join(",")}`;
-      if (modeWrapEl.dataset.sig !== signature) {
-        modeWrapEl.dataset.sig = signature;
-        modeWrapEl.innerHTML = `<div class="mode-buttons"></div>`;
-        const box = modeWrapEl.querySelector(".mode-buttons");
-        modes.forEach((m) => {
-          const mMeta = HVAC_META[m] || { label: m, icon: "mdi:thermostat" };
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `mode-btn ${m === mode ? "active" : ""}`;
-          btn.title = mMeta.label;
-          btn.innerHTML = `<ha-icon icon="${mMeta.icon}"></ha-icon>`;
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this._setHvacMode(entityId, m);
-          });
-          box.appendChild(btn);
+      const box = document.createElement("div");
+      box.className = "mode-buttons";
+      modes.forEach((m) => {
+        const mMeta = HVAC_META[m] || { label: m, icon: "mdi:thermostat" };
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.mode = m;
+        btn.className = `mode-btn ${m === mode ? "active" : ""}`;
+        btn.title = mMeta.label;
+        const icon = document.createElement("ha-icon");
+        icon.setAttribute("icon", mMeta.icon);
+        btn.appendChild(icon);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._setHvacMode(entityId, m);
         });
-      }
+        box.appendChild(btn);
+      });
+      modeWrapEl.replaceChildren(box);
     } else {
-      const signature = `${mode}|${modes.join(",")}`;
-      if (modeWrapEl.dataset.sig !== signature) {
-        modeWrapEl.dataset.sig = signature;
-        const select = document.createElement("select");
-        select.className = "mode-select";
-        modes.forEach((m) => {
-          const mMeta = HVAC_META[m] || { label: m };
-          const opt = document.createElement("option");
-          opt.value = m;
-          opt.textContent = mMeta.label;
-          if (m === mode) opt.selected = true;
-          select.appendChild(opt);
-        });
-        select.addEventListener("click", (e) => e.stopPropagation());
-        select.addEventListener("change", (e) => this._setHvacMode(entityId, e.target.value));
-        modeWrapEl.replaceChildren(select);
-      }
+      const select = document.createElement("select");
+      select.className = "mode-select";
+      modes.forEach((m) => {
+        const mMeta = HVAC_META[m] || { label: m };
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = mMeta.label;
+        if (m === mode) opt.selected = true;
+        select.appendChild(opt);
+      });
+      select.addEventListener("click", (e) => e.stopPropagation());
+      select.addEventListener("change", (e) => this._setHvacMode(entityId, e.target.value));
+      modeWrapEl.replaceChildren(select);
     }
   }
 }
