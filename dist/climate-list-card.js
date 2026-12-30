@@ -141,10 +141,6 @@ class ClimateListCard extends HTMLElement {
     if (config.layout_mode === "row" || config.force_row === true) layoutMode = "row";
     else if (config.layout_mode === "stacked" || config.force_row === false) layoutMode = "stacked";
 
-    const themeOverride = ["auto", "dark", "light"].includes(String(config.theme || "").toLowerCase())
-      ? String(config.theme).toLowerCase()
-      : "auto";
-
     this._config = {
       title: config.title ?? "Klímák",
       entities: config.entities.map((item) =>
@@ -158,7 +154,6 @@ class ClimateListCard extends HTMLElement {
       show_bulk_actions: config.show_bulk_actions ?? true,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
       layout_mode: layoutMode, // "auto" | "row" | "stacked"
-      theme: themeOverride, // "auto" | "dark" | "light"
       hidden_modes: hiddenModes,
       mode_meta: modeMeta,
       show_fan_mode: config.show_fan_mode ?? true,
@@ -174,41 +169,6 @@ class ClimateListCard extends HTMLElement {
 
     this._applyHostScale();
     this._render();
-  }
-
-  _isDarkTheme() {
-    if (this._config?.theme === "dark") return true;
-    if (this._config?.theme === "light") return false;
-
-    const themeDark = this._hass?.themes?.darkMode;
-    if (typeof themeDark === "boolean") {
-      const root = document.documentElement;
-      const bodyBg = getComputedStyle(document.body).backgroundColor || "";
-      const m = bodyBg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-      if (m) {
-        const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255;
-        if (themeDark && lum > 0.85 && root?.getAttribute("data-theme") === "light") return false;
-      }
-      return themeDark;
-    }
-
-    const cardEl = this.shadowRoot?.querySelector("ha-card") || this;
-    const cs = getComputedStyle(cardEl);
-    const fg = cs.getPropertyValue("--primary-text-color").trim();
-    const rgbMatch = fg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-    if (rgbMatch) {
-      const lum = (0.299 * +rgbMatch[1] + 0.587 * +rgbMatch[2] + 0.114 * +rgbMatch[3]) / 255;
-      return lum > 0.5;
-    }
-
-    return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? true;
-  }
-
-  _syncThemeState() {
-    const cardEl = this.shadowRoot?.querySelector("ha-card");
-    if (!cardEl) return;
-    const isDark = this._isDarkTheme();
-    cardEl.dataset.theme = isDark ? "dark" : "light";
   }
 
   _modeMeta(mode) {
@@ -243,7 +203,6 @@ class ClimateListCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    this._syncThemeState();
     this._updateValues();
   }
 
@@ -425,6 +384,7 @@ class ClimateListCard extends HTMLElement {
         :host {
           display: block;
           container-type: inline-size;
+          color-scheme: light dark;
           --clc-scale: 1;
           --clc-font-scale: var(--clc-scale);
           --clc-icon-scale: var(--clc-scale);
@@ -435,40 +395,28 @@ class ClimateListCard extends HTMLElement {
           padding: calc(10px * var(--clc-scale)) calc(12px * var(--clc-scale));
           overflow: visible;
           box-sizing: border-box;
-        }
 
-        /* Sötét téma */
-        ha-card[data-theme="dark"] {
-          --clc-row-bg: rgba(18, 22, 28, 0.72);
-          --clc-row-bg-glow: rgba(18, 22, 28, 0.80);
-          --clc-row-border: rgba(255, 255, 255, 0.16);
-          --clc-row-accent-off: rgba(158, 158, 158, 0.45);
-          --clc-surface-tint: rgba(255, 255, 255, 0.10);
-          --clc-temp-bg: rgba(0, 0, 0, 0.42);
-          --clc-temp-border: rgba(255, 255, 255, 0.14);
-          --clc-fan-bg: rgba(0, 0, 0, 0.42);
-          --clc-fan-border: rgba(255, 255, 255, 0.20);
-          --clc-bulk-bg: rgba(255, 255, 255, 0.08);
-          --clc-bulk-border: rgba(255, 255, 255, 0.16);
-          --clc-btn-fg-mix: #ffffff;
-          --clc-btn-bg-mix: rgba(18, 22, 28, 0.45);
-        }
+          /* Témakövető alapok (HA változók + natív light-dark fallback) */
+          --clc-surface: var(--card-background-color, light-dark(#ffffff, #1c1c1c));
+          --clc-ink: var(--primary-text-color, light-dark(#111827, #f3f4f6));
+          --clc-muted: var(--secondary-text-color, light-dark(#4b5563, #9ca3af));
+          --clc-border: var(--divider-color, light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.16)));
 
-        /* Világos téma */
-        ha-card[data-theme="light"] {
-          --clc-row-bg: rgba(255, 255, 255, 0.74);
-          --clc-row-bg-glow: rgba(255, 255, 255, 0.86);
-          --clc-row-border: rgba(15, 23, 42, 0.16);
-          --clc-row-accent-off: rgba(100, 116, 139, 0.48);
-          --clc-surface-tint: rgba(15, 23, 42, 0.08);
-          --clc-temp-bg: rgba(255, 255, 255, 0.68);
-          --clc-temp-border: rgba(15, 23, 42, 0.16);
-          --clc-fan-bg: rgba(255, 255, 255, 0.82);
-          --clc-fan-border: rgba(15, 23, 42, 0.22);
-          --clc-bulk-bg: rgba(255, 255, 255, 0.65);
-          --clc-bulk-border: rgba(15, 23, 42, 0.18);
-          --clc-btn-fg-mix: #0f172a;
-          --clc-btn-bg-mix: rgba(255, 255, 255, 0.72);
+          --clc-row-bg: color-mix(in srgb, var(--clc-surface) 78%, transparent);
+          --clc-row-bg-glow: color-mix(in srgb, var(--clc-surface) 88%, transparent);
+          --clc-row-border: color-mix(in srgb, var(--clc-ink) 16%, transparent);
+          --clc-row-accent-off: color-mix(in srgb, var(--clc-muted) 55%, transparent);
+          --clc-surface-tint: color-mix(in srgb, var(--clc-ink) 8%, transparent);
+
+          /* Hőfok-állító kapszula: mindig olvasható kontraszt a saját --clc-ink betűszínhez */
+          --clc-temp-bg: color-mix(in srgb, var(--clc-ink) 9%, var(--clc-surface));
+          --clc-temp-border: color-mix(in srgb, var(--clc-ink) 16%, transparent);
+
+          --clc-fan-bg: color-mix(in srgb, var(--clc-ink) 7%, var(--clc-surface));
+          --clc-fan-border: color-mix(in srgb, var(--clc-ink) 20%, transparent);
+
+          --clc-bulk-bg: color-mix(in srgb, var(--clc-ink) 6%, var(--clc-surface));
+          --clc-bulk-border: color-mix(in srgb, var(--clc-ink) 16%, transparent);
         }
 
         .header {
@@ -480,7 +428,7 @@ class ClimateListCard extends HTMLElement {
           font-size: calc(1rem * var(--clc-font-scale));
           font-weight: 600;
           padding: 0 2px calc(8px * var(--clc-scale)) 2px;
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
         }
         .title-text {
           min-width: 0;
@@ -502,7 +450,7 @@ class ClimateListCard extends HTMLElement {
           border-radius: calc(7px * var(--clc-scale));
           border: 1px solid var(--clc-bulk-border);
           background: var(--clc-bulk-bg);
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
           font-size: calc(0.76rem * var(--clc-font-scale));
           cursor: pointer;
           display: inline-flex;
@@ -571,7 +519,6 @@ class ClimateListCard extends HTMLElement {
         .temp-ctrl { grid-area: temp; justify-self: end; }
         .mode-wrap { grid-area: mode; justify-self: end; }
 
-        /* Közepes kártyaszélesség (pl. 3-4 oszlopos tablet): módok külön sorba törnek */
         @container (max-width: 519px) {
           ha-card:not(.force-row) .row {
             grid-template-columns: minmax(0, 1fr) auto;
@@ -593,7 +540,6 @@ class ClimateListCard extends HTMLElement {
           }
         }
 
-        /* Keskeny kártyaszélesség (pl. 4 kártya egymás mellett FullHD fekvő nézetben) */
         @container (max-width: 379px) {
           ha-card:not(.force-row) .row {
             grid-template-columns: minmax(0, 1fr);
@@ -616,7 +562,6 @@ class ClimateListCard extends HTMLElement {
           }
         }
 
-        /* Kézi stacked kényszerítés */
         ha-card.force-stacked .row {
           grid-template-columns: minmax(0, 1fr) auto;
           grid-template-areas:
@@ -641,61 +586,62 @@ class ClimateListCard extends HTMLElement {
           background:
             linear-gradient(
               90deg,
-              rgba(var(--glow-rgb), calc(0.28 * var(--clc-glow-intensity))) 0%,
-              rgba(var(--glow-rgb), calc(0.11 * var(--clc-glow-intensity))) 55%,
-              rgba(var(--glow-rgb), calc(0.18 * var(--clc-glow-intensity))) 100%
+              rgba(var(--glow-rgb), calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(var(--glow-rgb), calc(0.10 * var(--clc-glow-intensity))) 55%,
+              rgba(var(--glow-rgb), calc(0.16 * var(--clc-glow-intensity))) 100%
             ),
             var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(var(--glow-rgb)),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.30),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.20);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.28),
+            inset 0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.16);
         }
         .row.glow-heat {
           border-color: rgba(255, 112, 67, 0.78);
           background:
             linear-gradient(
               90deg,
-              rgba(255, 112, 67, calc(0.28 * var(--clc-glow-intensity))) 0%,
-              rgba(255, 112, 67, calc(0.11 * var(--clc-glow-intensity))) 55%,
-              rgba(255, 112, 67, calc(0.18 * var(--clc-glow-intensity))) 100%
+              rgba(255, 112, 67, calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(255, 112, 67, calc(0.10 * var(--clc-glow-intensity))) 55%,
+              rgba(255, 112, 67, calc(0.16 * var(--clc-glow-intensity))) 100%
             ),
             var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(255, 112, 67),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.30),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.20);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.28),
+            inset 0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.16);
         }
         .row.glow-cool {
           border-color: rgba(33, 150, 243, 0.78);
           background:
             linear-gradient(
               90deg,
-              rgba(33, 150, 243, calc(0.28 * var(--clc-glow-intensity))) 0%,
-              rgba(33, 150, 243, calc(0.11 * var(--clc-glow-intensity))) 55%,
-              rgba(33, 150, 243, calc(0.18 * var(--clc-glow-intensity))) 100%
+              rgba(33, 150, 243, calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(33, 150, 243, calc(0.10 * var(--clc-glow-intensity))) 55%,
+              rgba(33, 150, 243, calc(0.16 * var(--clc-glow-intensity))) 100%
             ),
             var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(33, 150, 243),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.30),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.20);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.28),
+            inset 0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.16);
         }
         .row.glow-dry {
           border-color: rgba(251, 192, 45, 0.78);
           background:
             linear-gradient(
               90deg,
-              rgba(251, 192, 45, calc(0.26 * var(--clc-glow-intensity))) 0%,
-              rgba(251, 192, 45, calc(0.10 * var(--clc-glow-intensity))) 55%,
-              rgba(251, 192, 45, calc(0.17 * var(--clc-glow-intensity))) 100%
+              rgba(251, 192, 45, calc(0.24 * var(--clc-glow-intensity))) 0%,
+              rgba(251, 192, 45, calc(0.09 * var(--clc-glow-intensity))) 55%,
+              rgba(251, 192, 45, calc(0.15 * var(--clc-glow-intensity))) 100%
             ),
             var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(251, 192, 45),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.28),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.20);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.26),
+            inset 0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.16);
         }
+
         .info {
           display: flex;
           align-items: center;
@@ -727,7 +673,7 @@ class ClimateListCard extends HTMLElement {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
         }
         .sub-row {
           display: flex;
@@ -739,7 +685,7 @@ class ClimateListCard extends HTMLElement {
         }
         .sub {
           font-size: calc(0.74rem * var(--clc-font-scale));
-          color: var(--secondary-text-color);
+          color: var(--clc-muted);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -751,7 +697,7 @@ class ClimateListCard extends HTMLElement {
           border-radius: calc(6px * var(--clc-scale));
           border: 1px solid var(--clc-fan-border);
           background: var(--clc-fan-bg);
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
           font-size: calc(0.72rem * var(--clc-font-scale));
           padding: 0 calc(6px * var(--clc-scale));
           cursor: pointer;
@@ -768,10 +714,10 @@ class ClimateListCard extends HTMLElement {
           transition: opacity 0.2s ease;
         }
         .temp-ctrl.dimmed {
-          opacity: 0.45;
+          opacity: 0.65;
         }
         .temp-ctrl.dimmed:hover {
-          opacity: 0.85;
+          opacity: 0.95;
         }
         .temp-btn {
           width: calc(28px * var(--clc-scale));
@@ -779,7 +725,7 @@ class ClimateListCard extends HTMLElement {
           border: 0;
           border-radius: calc(6px * var(--clc-scale));
           background: transparent;
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
           font-size: calc(1.05rem * var(--clc-font-scale));
           line-height: 1;
           cursor: pointer;
@@ -803,14 +749,14 @@ class ClimateListCard extends HTMLElement {
           font-size: calc(0.88rem * var(--clc-font-scale));
           font-weight: 600;
           font-variant-numeric: tabular-nums;
-          color: var(--primary-text-color);
+          color: var(--clc-ink);
         }
         .mode-select {
           height: calc(30px * var(--clc-scale));
           border-radius: calc(8px * var(--clc-scale));
-          border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.16));
-          background: var(--card-background-color, #1c1c1c);
-          color: var(--primary-text-color);
+          border: 1px solid var(--clc-border);
+          background: var(--clc-surface);
+          color: var(--clc-ink);
           font-size: calc(0.78rem * var(--clc-font-scale));
           padding: 0 calc(6px * var(--clc-scale));
           cursor: pointer;
@@ -824,21 +770,17 @@ class ClimateListCard extends HTMLElement {
           width: calc(30px * var(--clc-scale));
           height: calc(30px * var(--clc-scale));
           border-radius: calc(8px * var(--clc-scale));
-          border: 1px solid color-mix(in srgb, var(--mode-color) 35%, transparent);
-          background: color-mix(in srgb, var(--mode-color) 16%, transparent);
-          color: color-mix(in srgb, var(--mode-color) 85%, #ffffff);
+          border: 1px solid color-mix(in srgb, var(--mode-color) 45%, transparent);
+          background: color-mix(in srgb, var(--mode-color) 16%, var(--clc-surface));
+          color: color-mix(in srgb, var(--mode-color) 75%, var(--clc-ink));
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           transition: background-color 0.15s ease, transform 0.1s ease;
         }
-        .mode-btn:not(.active) {
-          background: color-mix(in srgb, var(--mode-color) 18%, var(--clc-btn-bg-mix, transparent));
-          color: color-mix(in srgb, var(--mode-color) 82%, var(--clc-btn-fg-mix, #ffffff));
-        }
         .mode-btn:hover {
-          background: color-mix(in srgb, var(--mode-color) 28%, transparent);
+          background: color-mix(in srgb, var(--mode-color) 28%, var(--clc-surface));
         }
         .mode-btn:active {
           transform: scale(0.95);
@@ -883,8 +825,6 @@ class ClimateListCard extends HTMLElement {
         <div class="rows"></div>
       </ha-card>
     `;
-
-    this._syncThemeState();
 
     const cardEl = this.shadowRoot.querySelector("ha-card");
     if (cardEl) this._applyModeCssVars(cardEl);
@@ -1013,7 +953,7 @@ class ClimateListCard extends HTMLElement {
     subEl.textContent = parts.join(" · ");
 
     iconEl.setAttribute("icon", itemCfg.icon || meta.icon);
-    iconWrapEl.style.color = mode === "off" ? "var(--secondary-text-color)" : meta.color;
+    iconWrapEl.style.color = mode === "off" ? "var(--clc-muted)" : meta.color;
     targetEl.textContent = this._formatTemp(targetTemp);
 
     row.style.setProperty(
