@@ -163,6 +163,12 @@ class ClimateListCard extends HTMLElement {
       )
     );
 
+    const bulkExcludeEntities = new Set(
+      (Array.isArray(config.bulk_exclude_entities) ? config.bulk_exclude_entities : []).map((e) =>
+        String(e).trim()
+      )
+    );
+
     const rowsOffset =
       config.rows_offset !== undefined && Number.isFinite(Number(config.rows_offset))
         ? Number(config.rows_offset)
@@ -239,6 +245,7 @@ class ClimateListCard extends HTMLElement {
       active_glow: config.active_glow ?? true,
       glow_intensity: glowIntensity,
       glow_ignore_temp_modes: glowIgnoreTempModes,
+      bulk_exclude_entities: bulkExcludeEntities,
       dim_inactive_temp: config.dim_inactive_temp ?? true,
       show_bulk_actions: config.show_bulk_actions ?? true,
       mode_control: config.mode_control ?? "select",
@@ -468,10 +475,28 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _isExcludedFromBulk(itemCfg, mode) {
+    if (itemCfg?.exclude_from_bulk === true || itemCfg?.bulk_ignore === true) {
+      return true;
+    }
+    if (this._config?.bulk_exclude_entities?.has(String(itemCfg?.entity || "").trim())) {
+      return true;
+    }
+    const rawExcluded = itemCfg?.bulk_exclude_modes ?? itemCfg?.exclude_bulk_modes;
+    if (Array.isArray(rawExcluded)) {
+      const excludedSet = new Set(rawExcluded.map((m) => String(m).toLowerCase()));
+      if (excludedSet.has(String(mode || "").toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   _bulkSetMode(mode) {
     if (!this._hass || !this._config) return;
     this._config.entities.forEach((rawItem) => {
       const item = this._entityConfig(rawItem);
+      if (this._isExcludedFromBulk(item, mode)) return;
       const stateObj = this._hass.states[item.entity];
       if (!stateObj) return;
       const modes = stateObj.attributes.hvac_modes || [];
