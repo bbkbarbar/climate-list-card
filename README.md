@@ -63,7 +63,7 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 type: custom:climate-list-card
 grid_options:                    
   rows: auto                      # JAVASOLT a túl nagy alsó padding elkerüléséhez
-  columns: full   			       # JAVASOLT a túl nagy alsó padding elkerüléséhez
+  columns: full                   # JAVASOLT a túl nagy alsó padding elkerüléséhez
 entities:
   - climate.klima_nappali
   - climate.klima_hatso_szoba
