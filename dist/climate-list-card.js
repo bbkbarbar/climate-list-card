@@ -104,15 +104,15 @@ class ClimateListCard extends HTMLElement {
     const rowPx = this._config?.row_height
       ? this._config.row_height
       : Math.round((this._config?.compact ? 34 : 40) * scale);
-    const headerPx = hasTitle ? Math.round(28 * scale) : 0;
-    const gapsPx = Math.max(0, count - 1) * Math.round(6 * scale) + Math.round(20 * scale);
+    const headerPx = hasTitle ? Math.round(30 * scale) : 0;
+    const gapsPx = Math.max(0, count - 1) * Math.round(6 * scale) + Math.round(28 * scale);
     const totalPx = headerPx + count * rowPx + gapsPx;
-
-    // Sections nézetben ~56px körüli 1 grid-sor (finomhangolható)
-    const rows = Math.max(2, Math.round(totalPx / 56));
+  
+    // 1 grid-sor ~56px a Sections nézetben; +1 ráhagyás a külső glow és hézag miatt
+    const rows = Math.max(3, Math.ceil(totalPx / 56) + 1);
     return {
       rows,
-      min_rows: 2,
+      min_rows: Math.max(2, rows - 1),
       columns: "full",
       min_columns: 6,
     };
