@@ -13,8 +13,10 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 
 ## Témakövető responsive kinézet
 
-| ![Sötét téma, keskeny](images/Dark_theme_narrow.png)  | ![Sötét téma, széles](images/Dark_theme_wide.png) | 
-| ![Világos téma, keskeny](images/Light_theme_narrow.png) | ![Világos téma, széles](images/Light_theme_wide.png) | 
+| Téma / Nézet | Keskeny | Széles |
+| :--- | :---: | :---: |
+| **Sötét téma** | ![Sötét téma, keskeny](images/Dark_theme_narrow.png) | ![Sötét téma, széles](images/Dark_theme_wide.png) |
+| **Világos téma** | ![Világos téma, keskeny](images/Light_theme_narrow.png) | ![Világos téma, széles](images/Light_theme_wide.png) |
 
 ## Telepítés (HACS)
 
@@ -118,3 +120,23 @@ entities:
   - entity: climate.klima_gyerekszoba
     name: Gyerekszoba
 ```
+
+### TODO: Üzemmód-függő külső páratartalom sparkline a klímasorokban
+
+**Összefoglaló**  
+Opcionális háttérgrafikon (sparkline) hozzáadása a klíma sorához/kártyájához, amely egy külső páratartalom-szenzor előzményadatait jeleníti meg `cool`, `dry` vagy `fan_only` üzemmódban (különösen hasznos olyan split-klímáknál, amelyek natívan nem adnak `current_humidity` attribútumot).
+
+**Javasolt konfig**
+- `humidity_entity` (`string`, opcionális): Külső `sensor.*` entitás, ami a relatív páratartalmat (%) méri
+- `humidity_sparkline_modes` (`list[string]`, alapértelmezett: `["cool", "dry", "fan_only"]`): Azok a HVAC üzemmódok, amelyeknél megjelenik a grafikon
+- `humidity_sparkline_hours` (`number`, alapértelmezett: `3`): Visszatekintési időablak órában
+- `humidity_sparkline_refresh_minutes` (`number`, alapértelmezett: `5–10`): Cache frissítési időköz (TTL) a history lekérdezések között
+
+**Működés és megjelenés**
+- Alacsony kontrasztú, tengelyek nélküli SVG háttérgrafikon (a meglévő hőmérséklet-sparkline vizuális stílusát követve, a szövegek és számok olvashatóságának megőrzésével).
+- Az Y-tengely automatikus skálázása a mért minimum/maximum köré kis ráhagyással (pl. `±2%`, legalább `~5%`-os sávszélességgel) a fix `0–100%` helyett, hogy a hűtési/párátlanítási trend jól kivehető legyen.
+- A grafikon ne jelenjen meg (és ne dobjon hibát, ne rajzoljon törött átlós szakaszokat), ha nincs megadva `humidity_entity`, az aktuális üzemmód nincs benne a `humidity_sparkline_modes` listában, vagy nincs elég / `unavailable` az előzményadat.
+
+**Technikai megjegyzések**
+- A history lekérdezéseket memóriában cache-elni kell `entity_id + hours` kulccsal és TTL-lel, ne kérdezze le újra a teljes ablakot minden `hass.states` frissítésnél.
+- Referencia / ötletforrás: a másik kártya meglévő hőmérséklet-sparkline megvalósítása.
