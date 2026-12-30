@@ -3,7 +3,7 @@ const HVAC_META = {
   heat: { label: "Fűtés", icon: "mdi:fire", color: "#ff7043" },
   cool: { label: "Hűtés", icon: "mdi:snowflake", color: "#2196f3" },
   fan_only: { label: "Ventilátor", icon: "mdi:fan", color: "#00c896" },
-  dry: { label: "Párátlanítás", icon: "mdi:water-percent", color: "##eef073" },
+  dry: { label: "Párátlanítás", icon: "mdi:water-percent", color: "#eef073" },
   auto: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
   heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
 };
