@@ -60,7 +60,7 @@ class ClimateListCard extends HTMLElement {
       glow_intensity: glowIntensity,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
       hidden_modes: hiddenModes,
-      step: config.step !== undefined ? Number(config.step) : undefined,
+      step: config.step !== undefined ? Number(config.step) : 1,
       scale,
       font_scale: fontScale,
       icon_scale: iconScale,
@@ -100,10 +100,19 @@ class ClimateListCard extends HTMLElement {
   getGridOptions() {
     const count = this._config?.entities?.length ?? 1;
     const scale = this._config?.scale ?? 1;
-    const rows = Math.max(2, Math.ceil((count + (this._config?.title ? 1 : 0)) * scale));
+    const hasTitle = Boolean(this._config?.title);
+    const rowPx = this._config?.row_height
+      ? this._config.row_height
+      : Math.round((this._config?.compact ? 34 : 40) * scale);
+    const headerPx = hasTitle ? Math.round(28 * scale) : 0;
+    const gapsPx = Math.max(0, count - 1) * Math.round(6 * scale) + Math.round(20 * scale);
+    const totalPx = headerPx + count * rowPx + gapsPx;
+
+    // Sections nézetben ~56px körüli 1 grid-sor (finomhangolható)
+    const rows = Math.max(2, Math.round(totalPx / 56));
     return {
       rows,
-      min_rows: rows,
+      min_rows: 2,
       columns: "full",
       min_columns: 6,
     };
@@ -114,13 +123,9 @@ class ClimateListCard extends HTMLElement {
   }
 
   _getStep(stateObj, itemCfg) {
-    const rawStep =
-      itemCfg.step ??
-      this._config.step ??
-      stateObj?.attributes?.target_temp_step ??
-      0.5;
+    const rawStep = itemCfg.step ?? this._config.step ?? 1;
     const numStep = Number(rawStep);
-    return Number.isFinite(numStep) && numStep > 0 ? numStep : 0.5;
+    return Number.isFinite(numStep) && numStep > 0 ? numStep : 1;
   }
 
   _formatTemp(val) {
@@ -196,6 +201,7 @@ class ClimateListCard extends HTMLElement {
 
     if (mode === "heat" && cur < tgt) return "heat";
     if (mode === "cool" && cur > tgt) return "cool";
+    if (mode === "dry" && cur <= tgt) return "dry";
     return null;
   }
 
@@ -279,6 +285,21 @@ class ClimateListCard extends HTMLElement {
             0 0 calc(12px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.35),
             inset 0 0 calc(16px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.28),
             inset 0 1px 0 rgba(130, 215, 255, 0.35);
+        }
+        .row.glow-dry {
+          border-color: rgba(251, 192, 45, 0.65);
+          background:
+            linear-gradient(
+              90deg,
+              rgba(251, 192, 45, calc(0.25 * var(--clc-glow-intensity))) 0%,
+              rgba(251, 192, 45, calc(0.10 * var(--clc-glow-intensity))) 55%,
+              rgba(251, 192, 45, calc(0.17 * var(--clc-glow-intensity))) 100%
+            ),
+            rgba(251, 192, 45, 0.08);
+          box-shadow:
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.34),
+            inset 0 0 calc(16px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.26),
+            inset 0 1px 0 rgba(255, 236, 153, 0.35);
         }
         .info {
           display: flex;
@@ -493,7 +514,7 @@ class ClimateListCard extends HTMLElement {
       nameEl.textContent = itemCfg.name || entityId;
       subEl.textContent = "Nem elérhető";
       targetEl.textContent = "—";
-      row.classList.remove("glow-heat", "glow-cool");
+      row.classList.remove("glow-heat", "glow-cool", "glow-dry");
       return;
     }
 
@@ -521,6 +542,7 @@ class ClimateListCard extends HTMLElement {
     const glowMode = this._getGlowMode(mode, currentTemp, targetTemp);
     row.classList.toggle("glow-heat", glowMode === "heat");
     row.classList.toggle("glow-cool", glowMode === "cool");
+    row.classList.toggle("glow-dry", glowMode === "dry");
 
     const signature = `${this._config.mode_control}|${mode}|${modes.join(",")}`;
     if (modeWrapEl.dataset.sig === signature) return;
@@ -570,5 +592,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "climate-list-card",
   name: "Climate List Card",
-  description: "Kompakt, tetszőleges számú klímaentitást kezelő kártya.",
+  description: "Kompakt, tetszőleges számú klíma-entitást kezelő kártya.",
 });
