@@ -62,8 +62,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 ```yaml
 type: custom:climate-list-card
 grid_options:                    
-  rows: auto  				# JAVASOLT a túl nagy alsó padding elkerüléséhez
-  columns: full   			# JAVASOLT a túl nagy alsó padding elkerüléséhez
+  rows: auto                      # JAVASOLT a túl nagy alsó padding elkerüléséhez
+  columns: full   			       # JAVASOLT a túl nagy alsó padding elkerüléséhez
 entities:
   - climate.klima_nappali
   - climate.klima_hatso_szoba
@@ -80,8 +80,8 @@ compact: true                    # alternatíva: false (szellősebb sorok)
 show_current_temp: true          # alternatíva: false (csak az aktuális mód látszik)
 mode_control: buttons            # alternatíva: select (legördülő menü)
 grid_options:                    
-  rows: auto  					 # JAVASOLT a túl nagy alsó padding elkerüléséhez
-  columns: full  				 # JAVASOLT a túl nagy alsó padding elkerüléséhez
+  rows: auto                     # JAVASOLT a túl nagy alsó padding elkerüléséhez
+  columns: full  				      # JAVASOLT a túl nagy alsó padding elkerüléséhez
 hidden_modes:                    # alternatíva: exclude_modes (ugyanazt a szűrést végzi)
   - auto
   - heat_cool
