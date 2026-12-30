@@ -11,6 +11,11 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 - **Skálázható méretezés:** külön `scale`, `font_scale`, `icon_scale` és `row_height` paraméterek.
 - **Aktív fűtés/hűtés belső + külső ragyogás:** narancssárga fény, ha a klíma `heat` módban van és a mért hőmérséklet alacsonyabb a célhőmérsékletnél; kékes fény, ha `cool` módban van és a mért hőmérséklet magasabb a célhőmérsékletnél.
 
+## Témakövető responsive kinézet
+
+| ![Sötét téma, keskeny](images/Dark_theme_narrow.png)  | ![Sötét téma, széles](images/Dark_theme_wide.png) | 
+| ![Világos téma, keskeny](images/Light_theme_narrow.png) | ![Világos téma, széles](images/Light_theme_wide.png) | 
+
 ## Telepítés (HACS)
 
 1. HACS → **Frontend** (vagy *Dashboard elements*) → **Custom repositories**.
