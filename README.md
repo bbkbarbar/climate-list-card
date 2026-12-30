@@ -61,6 +61,11 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `glow_intensity` | `number` | `1` | A ragyogás erőssége (`0.2`–`2.5`). |
 | `hvac_modes` | `object` | beépített | Egyedi mód-címkék (`label`), ikonok (`icon`), színek (`color`) és opcionális ragyogási szín (`glow_color`) felülírása módonként. |
 | `modes` | `object` | `{}` | A `hvac_modes` aliasként működő alternatív neve. |
+| `glow_ignore_temp_modes` | `list` | `[]` | A `hvac_modes` aliasként működő alternatív neve. |
+| `glow_ignore_temp` | `boolean` | `false` | ha `true`, `cool` és `dry` módban hőmérséklettől függetlenül bekapcsolja a ragyogást (hasznos pl. hőmérséklet-visszajelzés nélküli mobilklímánál/párátlanítónál). |
+| `always_glow` | `boolean` | `false` | a `glow_ignore_temp` aliasként működő alternatívája. |
+
+
 
 ### Entitás-szintű mezők (`entities` elemein belül)
 
@@ -156,6 +161,13 @@ entities:
   - entity: climate.klima_gyerekszoba
     name: Gyerekszoba
     # temp_unit: F
+  - entity: climate.mobilklima_paratlanito
+    name: Párátlanító
+    hide_temp_control: true
+    glow_ignore_temp: true
+    # glow_ignore_temp_modes:
+    #   - cool
+    #   - dry
 ```
 
 
