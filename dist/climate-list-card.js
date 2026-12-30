@@ -233,6 +233,8 @@ class ClimateListCard extends HTMLElement {
           gap: calc(6px * var(--clc-scale));
         }
         .row {
+          position: relative;
+          overflow: hidden;
           display: grid;
           grid-template-columns: minmax(110px, 1fr) auto auto;
           align-items: center;
@@ -242,25 +244,41 @@ class ClimateListCard extends HTMLElement {
           border: 1px solid transparent;
           background: rgba(255, 255, 255, 0.04);
           min-height: var(--clc-row-min-h);
-          transition: box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+          transition: box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
         }
         .compact .row {
           padding: calc(3px * var(--clc-scale)) calc(6px * var(--clc-scale));
           gap: calc(6px * var(--clc-scale));
         }
         .row.glow-heat {
-          border-color: rgba(255, 112, 67, 0.55);
-          background: rgba(255, 112, 67, 0.10);
+          border-color: rgba(255, 112, 67, 0.65);
+          background:
+            linear-gradient(
+              90deg,
+              rgba(255, 112, 67, calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(255, 112, 67, calc(0.11 * var(--clc-glow-intensity))) 55%,
+              rgba(255, 112, 67, calc(0.18 * var(--clc-glow-intensity))) 100%
+            ),
+            rgba(255, 112, 67, 0.08);
           box-shadow:
             0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.35),
-            inset 0 0 calc(10px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.16);
+            inset 0 0 calc(16px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.28),
+            inset 0 1px 0 rgba(255, 160, 122, 0.35);
         }
         .row.glow-cool {
-          border-color: rgba(41, 182, 246, 0.55);
-          background: rgba(41, 182, 246, 0.10);
+          border-color: rgba(41, 182, 246, 0.65);
+          background:
+            linear-gradient(
+              90deg,
+              rgba(41, 182, 246, calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(41, 182, 246, calc(0.11 * var(--clc-glow-intensity))) 55%,
+              rgba(41, 182, 246, calc(0.18 * var(--clc-glow-intensity))) 100%
+            ),
+            rgba(41, 182, 246, 0.08);
           box-shadow:
             0 0 calc(12px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.35),
-            inset 0 0 calc(10px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.16);
+            inset 0 0 calc(16px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.28),
+            inset 0 1px 0 rgba(130, 215, 255, 0.35);
         }
         .info {
           display: flex;
