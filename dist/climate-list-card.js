@@ -34,6 +34,9 @@ class ClimateListCard extends HTMLElement {
     const rawIconScale = Number(config.icon_scale ?? scale);
     const iconScale = Number.isFinite(rawIconScale) ? clamp(rawIconScale, 0.7, 3.0) : scale;
 
+    const rawGlow = Number(config.glow_intensity ?? 1);
+    const glowIntensity = Number.isFinite(rawGlow) ? clamp(rawGlow, 0.2, 2.5) : 1;
+
     const rowHeight =
       config.row_height !== undefined && config.row_height !== null && config.row_height !== ""
         ? clamp(Number(config.row_height), 28, 200)
@@ -53,6 +56,8 @@ class ClimateListCard extends HTMLElement {
       ),
       show_current_temp: config.show_current_temp ?? true,
       compact: config.compact ?? true,
+      active_glow: config.active_glow ?? true,
+      glow_intensity: glowIntensity,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
       hidden_modes: hiddenModes,
       step: config.step !== undefined ? Number(config.step) : undefined,
@@ -77,6 +82,7 @@ class ClimateListCard extends HTMLElement {
     this.style.setProperty("--clc-font-scale", String(cfg.font_scale));
     this.style.setProperty("--clc-icon-scale", String(cfg.icon_scale));
     this.style.setProperty("--clc-row-min-h", rowMinHeight);
+    this.style.setProperty("--clc-glow-intensity", String(cfg.glow_intensity));
   }
 
   set hass(hass) {
@@ -182,6 +188,17 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _getGlowMode(mode, currentTemp, targetTemp) {
+    if (!this._config?.active_glow) return null;
+    const cur = Number(currentTemp);
+    const tgt = Number(targetTemp);
+    if (!Number.isFinite(cur) || !Number.isFinite(tgt)) return null;
+
+    if (mode === "heat" && cur < tgt) return "heat";
+    if (mode === "cool" && cur > tgt) return "cool";
+    return null;
+  }
+
   _render() {
     if (!this._config) return;
     const cfg = this._config;
@@ -195,10 +212,11 @@ class ClimateListCard extends HTMLElement {
           --clc-font-scale: var(--clc-scale);
           --clc-icon-scale: var(--clc-scale);
           --clc-row-min-h: 34px;
+          --clc-glow-intensity: 1;
         }
         ha-card {
           padding: calc(10px * var(--clc-scale)) calc(12px * var(--clc-scale));
-          overflow: hidden;
+          overflow: visible;
         }
         .header {
           display: flex;
@@ -212,7 +230,7 @@ class ClimateListCard extends HTMLElement {
         .rows {
           display: flex;
           flex-direction: column;
-          gap: calc(4px * var(--clc-scale));
+          gap: calc(6px * var(--clc-scale));
         }
         .row {
           display: grid;
@@ -221,12 +239,28 @@ class ClimateListCard extends HTMLElement {
           gap: calc(8px * var(--clc-scale));
           padding: calc(5px * var(--clc-scale)) calc(8px * var(--clc-scale));
           border-radius: calc(10px * var(--clc-scale));
+          border: 1px solid transparent;
           background: rgba(255, 255, 255, 0.04);
           min-height: var(--clc-row-min-h);
+          transition: box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
         }
         .compact .row {
           padding: calc(3px * var(--clc-scale)) calc(6px * var(--clc-scale));
           gap: calc(6px * var(--clc-scale));
+        }
+        .row.glow-heat {
+          border-color: rgba(255, 112, 67, 0.55);
+          background: rgba(255, 112, 67, 0.10);
+          box-shadow:
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.35),
+            inset 0 0 calc(10px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.16);
+        }
+        .row.glow-cool {
+          border-color: rgba(41, 182, 246, 0.55);
+          background: rgba(41, 182, 246, 0.10);
+          box-shadow:
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.35),
+            inset 0 0 calc(10px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.16);
         }
         .info {
           display: flex;
@@ -441,6 +475,7 @@ class ClimateListCard extends HTMLElement {
       nameEl.textContent = itemCfg.name || entityId;
       subEl.textContent = "Nem elérhető";
       targetEl.textContent = "—";
+      row.classList.remove("glow-heat", "glow-cool");
       return;
     }
 
@@ -464,6 +499,10 @@ class ClimateListCard extends HTMLElement {
     iconEl.setAttribute("icon", itemCfg.icon || meta.icon);
     iconWrapEl.style.color = mode === "off" ? "var(--secondary-text-color)" : meta.color;
     targetEl.textContent = this._formatTemp(targetTemp);
+
+    const glowMode = this._getGlowMode(mode, currentTemp, targetTemp);
+    row.classList.toggle("glow-heat", glowMode === "heat");
+    row.classList.toggle("glow-cool", glowMode === "cool");
 
     const signature = `${this._config.mode_control}|${mode}|${modes.join(",")}`;
     if (modeWrapEl.dataset.sig === signature) return;
