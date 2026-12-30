@@ -9,17 +9,17 @@ const HVAC_META = {
 };
 
 const FAN_META = {
-  auto: { label: "Automatikus", short: "Auto", icon: "mdi:fan-auto" },
-  low: { label: "Alacsony", short: "Low", icon: "mdi:fan-speed-1" },
-  "medium low": { label: "Közepes-alacsony", short: "Med-L", icon: "mdi:fan-speed-1" },
-  medium_low: { label: "Közepes-alacsony", short: "Med-L", icon: "mdi:fan-speed-1" },
-  medium: { label: "Közepes", short: "Med", icon: "mdi:fan-speed-2" },
-  "medium high": { label: "Közepes-magas", short: "Med-H", icon: "mdi:fan-speed-2" },
-  medium_high: { label: "Közepes-magas", short: "Med-H", icon: "mdi:fan-speed-2" },
-  high: { label: "Magas", short: "High", icon: "mdi:fan-speed-3" },
-  quiet: { label: "Csendes", short: "Quiet", icon: "mdi:volume-off" },
-  silent: { label: "Néma", short: "Silent", icon: "mdi:volume-off" },
-  turbo: { label: "Turbó", short: "Turbo", icon: "mdi:fan-chevron-up" },
+  auto: { label: "Automata", short: "Auto", icon: "mdi:fan-auto" },
+  low: { label: "Alacsony", short: "Alacsony", icon: "mdi:fan-speed-1" },
+  "medium low": { label: "Közepes-alacsony", short: "Köz.-alacsony", icon: "mdi:fan-speed-1" },
+  medium_low: { label: "Közepes-alacsony", short: "Köz.-alacsony", icon: "mdi:fan-speed-1" },
+  medium: { label: "Közepes", short: "Közepes", icon: "mdi:fan-speed-2" },
+  "medium high": { label: "Közepes-magas", short: "Köz.-magas", icon: "mdi:fan-speed-2" },
+  medium_high: { label: "Közepes-magas", short: "Köz.-magas", icon: "mdi:fan-speed-2" },
+  high: { label: "Magas", short: "Magas", icon: "mdi:fan-speed-3" },
+  quiet: { label: "Csendes", short: "Csendes", icon: "mdi:volume-off" },
+  silent: { label: "Néma", short: "Néma", icon: "mdi:volume-off" },
+  turbo: { label: "Turbó", short: "Turbó", icon: "mdi:fan-chevron-up" },
 };
 
 const MODE_ORDER = ["heat", "fan_only", "dry", "cool", "off", "auto", "heat_cool"];
@@ -505,6 +505,9 @@ class ClimateListCard extends HTMLElement {
             flex-wrap: wrap;
             justify-content: flex-end;
           }
+          ha-card:not(.force-row) .fan-select {
+            max-width: none;
+          }
         }
 
         /* Keskeny kártyaszélesség (pl. 4 kártya egymás mellett FullHD fekvő nézetben) */
@@ -545,6 +548,9 @@ class ClimateListCard extends HTMLElement {
           width: 100%;
           flex-wrap: wrap;
           justify-content: flex-end;
+        }
+        ha-card.force-stacked .fan-select {
+          max-width: none;
         }
 
         .row.glow-active {
@@ -646,7 +652,7 @@ class ClimateListCard extends HTMLElement {
           flex-wrap: wrap;
           gap: calc(4px * var(--clc-scale)) calc(6px * var(--clc-scale));
           min-width: 0;
-          margin-top: calc(1px * var(--clc-scale));
+          margin-top: calc(2px * var(--clc-scale));
         }
         .sub {
           font-size: calc(0.74rem * var(--clc-font-scale));
@@ -656,14 +662,15 @@ class ClimateListCard extends HTMLElement {
           text-overflow: ellipsis;
         }
         .fan-select {
-          height: calc(20px * var(--clc-scale));
-          max-width: calc(96px * var(--clc-scale));
+          height: calc(22px * var(--clc-scale));
+          min-width: calc(108px * var(--clc-scale));
+          max-width: calc(165px * var(--clc-scale));
           border-radius: calc(6px * var(--clc-scale));
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          background: rgba(0, 0, 0, 0.28);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: rgba(0, 0, 0, 0.34);
           color: var(--primary-text-color);
-          font-size: calc(0.7rem * var(--clc-font-scale));
-          padding: 0 calc(4px * var(--clc-scale));
+          font-size: calc(0.72rem * var(--clc-font-scale));
+          padding: 0 calc(6px * var(--clc-scale));
           cursor: pointer;
           flex-shrink: 0;
         }
@@ -957,7 +964,7 @@ class ClimateListCard extends HTMLElement {
             const fMeta = this._fanMeta(fm);
             const opt = document.createElement("option");
             opt.value = fm;
-            opt.textContent = fMeta.short || fMeta.label || fm;
+            opt.textContent = fMeta.label || fMeta.short || fm;
             if (fm === currentFan) opt.selected = true;
             select.appendChild(opt);
           });
