@@ -196,16 +196,6 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
-  _bulkAdjustTemp(delta) {
-    if (!this._hass || !this._config) return;
-    this._config.entities.forEach((rawItem) => {
-      const item = this._entityConfig(rawItem);
-      const stateObj = this._hass.states[item.entity];
-      if (!stateObj) return;
-      this._adjustTemp(item.entity, delta, item);
-    });
-  }
-
   _getVisibleModes(modes, currentMode) {
     const hidden = this._config?.hidden_modes;
     if (!hidden || hidden.size === 0) return modes;
@@ -298,6 +288,14 @@ class ClimateListCard extends HTMLElement {
         .bulk-btn[data-bulk="cool"] {
           border-color: rgba(41, 182, 246, 0.45);
           color: #81d4fa;
+        }
+        .bulk-btn[data-bulk="dry"] {
+          border-color: rgba(212, 163, 115, 0.5);
+          color: #ebd0b0;
+        }
+        .bulk-btn[data-bulk="fan_only"] {
+          border-color: rgba(0, 172, 193, 0.48);
+          color: #80deea;
         }
         .bulk-btn[data-bulk="off"] {
           border-color: rgba(158, 158, 158, 0.4);
@@ -519,10 +517,10 @@ class ClimateListCard extends HTMLElement {
               cfg.show_bulk_actions
                 ? `
               <div class="bulk-actions">
-                <button type="button" class="bulk-btn bulk-dec" title="Összes célhőmérséklet csökkentése">−</button>
-                <button type="button" class="bulk-btn bulk-inc" title="Összes célhőmérséklet növelése">+</button>
                 <button type="button" class="bulk-btn" data-bulk="heat" title="Összes fűtés"><ha-icon icon="mdi:fire"></ha-icon></button>
                 <button type="button" class="bulk-btn" data-bulk="cool" title="Összes hűtés"><ha-icon icon="mdi:snowflake"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="dry" title="Összes párátlanítás"><ha-icon icon="mdi:water-percent"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="fan_only" title="Összes ventilátor"><ha-icon icon="mdi:fan"></ha-icon></button>
                 <button type="button" class="bulk-btn" data-bulk="off" title="Összes kikapcsolása"><ha-icon icon="mdi:power"></ha-icon></button>
               </div>
             `
@@ -542,8 +540,6 @@ class ClimateListCard extends HTMLElement {
     }
 
     if (cfg.show_bulk_actions) {
-      this.shadowRoot.querySelector(".bulk-dec")?.addEventListener("click", () => this._bulkAdjustTemp(-1));
-      this.shadowRoot.querySelector(".bulk-inc")?.addEventListener("click", () => this._bulkAdjustTemp(1));
       this.shadowRoot.querySelectorAll(".bulk-btn[data-bulk]").forEach((btn) => {
         btn.addEventListener("click", () => this._bulkSetMode(btn.dataset.bulk));
       });
