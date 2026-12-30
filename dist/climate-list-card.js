@@ -37,6 +37,13 @@ const hexToRgb = (hex) => {
   };
 };
 
+const parseRgbString = (str) => {
+  if (!str || typeof str !== "string") return null;
+  const parts = str.split(",").map((p) => Number(p.trim()));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  return { r: clamp(parts[0], 0, 255), g: clamp(parts[1], 0, 255), b: clamp(parts[2], 0, 255) };
+};
+
 class ClimateListCard extends HTMLElement {
   constructor() {
     super();
@@ -164,6 +171,29 @@ class ClimateListCard extends HTMLElement {
     this._render();
   }
 
+  _isDarkTheme() {
+    const themeDark = this._hass?.themes?.darkMode;
+    if (typeof themeDark === "boolean") return themeDark;
+
+    const cardEl = this.shadowRoot?.querySelector("ha-card");
+    const target = cardEl || this;
+    const bg = getComputedStyle(target).getPropertyValue("--card-background-color") ||
+      getComputedStyle(document.body).backgroundColor || "";
+    const rgbMatch = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (rgbMatch) {
+      const lum = (0.299 * Number(rgbMatch[1]) + 0.587 * Number(rgbMatch[2]) + 0.114 * Number(rgbMatch[3])) / 255;
+      return lum < 0.5;
+    }
+    return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? true;
+  }
+
+  _syncThemeState() {
+    const cardEl = this.shadowRoot?.querySelector("ha-card");
+    if (!cardEl) return;
+    const isDark = this._isDarkTheme();
+    cardEl.dataset.theme = isDark ? "dark" : "light";
+  }
+
   _modeMeta(mode) {
     const key = String(mode || "").toLowerCase();
     return (
@@ -196,6 +226,7 @@ class ClimateListCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._syncThemeState();
     this._updateValues();
   }
 
@@ -344,7 +375,7 @@ class ClimateListCard extends HTMLElement {
     if (!glowMode) return;
 
     const meta = this._modeMeta(glowMode);
-    const rgb = hexToRgb(meta.glow_color || meta.color);
+    const rgb = hexToRgb(meta.glow_color || meta.color) || parseRgbString(meta.glow_color || meta.color);
     if (rgb) {
       row.style.setProperty("--glow-rgb", `${rgb.r}, ${rgb.g}, ${rgb.b}`);
       row.classList.add("glow-active");
@@ -387,6 +418,32 @@ class ClimateListCard extends HTMLElement {
           padding: calc(10px * var(--clc-scale)) calc(12px * var(--clc-scale));
           overflow: visible;
           box-sizing: border-box;
+
+          /* Alap (sötét) téma változók */
+          --clc-row-bg: rgba(18, 22, 28, 0.58);
+          --clc-row-bg-glow: rgba(18, 22, 28, 0.66);
+          --clc-row-border: rgba(255, 255, 255, 0.16);
+          --clc-row-accent-off: rgba(158, 158, 158, 0.45);
+          --clc-surface-tint: rgba(255, 255, 255, 0.08);
+          --clc-temp-bg: rgba(0, 0, 0, 0.34);
+          --clc-temp-border: rgba(255, 255, 255, 0.10);
+          --clc-fan-bg: rgba(0, 0, 0, 0.34);
+          --clc-fan-border: rgba(255, 255, 255, 0.18);
+          --clc-bulk-bg: rgba(255, 255, 255, 0.06);
+          --clc-bulk-border: rgba(255, 255, 255, 0.14);
+        }
+        ha-card[data-theme="light"] {
+          --clc-row-bg: rgba(255, 255, 255, 0.64);
+          --clc-row-bg-glow: rgba(255, 255, 255, 0.78);
+          --clc-row-border: rgba(15, 23, 42, 0.16);
+          --clc-row-accent-off: rgba(100, 116, 139, 0.48);
+          --clc-surface-tint: rgba(15, 23, 42, 0.06);
+          --clc-temp-bg: rgba(255, 255, 255, 0.56);
+          --clc-temp-border: rgba(15, 23, 42, 0.14);
+          --clc-fan-bg: rgba(255, 255, 255, 0.72);
+          --clc-fan-border: rgba(15, 23, 42, 0.20);
+          --clc-bulk-bg: rgba(255, 255, 255, 0.52);
+          --clc-bulk-border: rgba(15, 23, 42, 0.16);
         }
         .header {
           display: flex;
@@ -417,8 +474,8 @@ class ClimateListCard extends HTMLElement {
           min-width: calc(26px * var(--clc-scale));
           padding: 0 calc(6px * var(--clc-scale));
           border-radius: calc(7px * var(--clc-scale));
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid var(--clc-bulk-border);
+          background: var(--clc-bulk-bg);
           color: var(--primary-text-color);
           font-size: calc(0.76rem * var(--clc-font-scale));
           cursor: pointer;
@@ -429,7 +486,7 @@ class ClimateListCard extends HTMLElement {
           transition: background-color 0.15s ease, transform 0.1s ease;
         }
         .bulk-btn:hover {
-          background: rgba(255, 255, 255, 0.14);
+          background: var(--clc-surface-tint);
         }
         .bulk-btn:active {
           transform: scale(0.95);
@@ -472,11 +529,11 @@ class ClimateListCard extends HTMLElement {
           gap: calc(8px * var(--clc-scale));
           padding: calc(7px * var(--clc-scale)) calc(10px * var(--clc-scale));
           border-radius: calc(12px * var(--clc-scale));
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          background: rgba(18, 22, 28, 0.58);
+          border: 1px solid var(--clc-row-border);
+          background: var(--clc-row-bg);
           box-shadow:
-            inset 3px 0 0 var(--row-accent, rgba(255, 255, 255, 0.18)),
-            0 2px 6px rgba(0, 0, 0, 0.22);
+            inset 3px 0 0 var(--row-accent, var(--clc-row-accent-off)),
+            0 2px 6px rgba(0, 0, 0, 0.14);
           min-height: var(--clc-row-min-h);
           transition: box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
         }
@@ -562,11 +619,11 @@ class ClimateListCard extends HTMLElement {
               rgba(var(--glow-rgb), calc(0.11 * var(--clc-glow-intensity))) 55%,
               rgba(var(--glow-rgb), calc(0.18 * var(--clc-glow-intensity))) 100%
             ),
-            rgba(18, 22, 28, 0.66);
+            var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(var(--glow-rgb)),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.35),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.22);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.30),
+            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.20);
         }
         .row.glow-heat {
           border-color: rgba(255, 112, 67, 0.78);
@@ -577,11 +634,11 @@ class ClimateListCard extends HTMLElement {
               rgba(255, 112, 67, calc(0.11 * var(--clc-glow-intensity))) 55%,
               rgba(255, 112, 67, calc(0.18 * var(--clc-glow-intensity))) 100%
             ),
-            rgba(18, 22, 28, 0.66);
+            var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(255, 112, 67),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.35),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.22);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.30),
+            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.20);
         }
         .row.glow-cool {
           border-color: rgba(33, 150, 243, 0.78);
@@ -592,11 +649,11 @@ class ClimateListCard extends HTMLElement {
               rgba(33, 150, 243, calc(0.11 * var(--clc-glow-intensity))) 55%,
               rgba(33, 150, 243, calc(0.18 * var(--clc-glow-intensity))) 100%
             ),
-            rgba(18, 22, 28, 0.66);
+            var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(33, 150, 243),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.35),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.22);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.30),
+            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.20);
         }
         .row.glow-dry {
           border-color: rgba(251, 192, 45, 0.78);
@@ -607,11 +664,11 @@ class ClimateListCard extends HTMLElement {
               rgba(251, 192, 45, calc(0.10 * var(--clc-glow-intensity))) 55%,
               rgba(251, 192, 45, calc(0.17 * var(--clc-glow-intensity))) 100%
             ),
-            rgba(18, 22, 28, 0.66);
+            var(--clc-row-bg-glow);
           box-shadow:
             inset 3px 0 0 rgb(251, 192, 45),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.34),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.22);
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.28),
+            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(251, 192, 45, 0.20);
         }
         .info {
           display: flex;
@@ -627,7 +684,7 @@ class ClimateListCard extends HTMLElement {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--clc-surface-tint);
           flex-shrink: 0;
         }
         .icon-wrap ha-icon,
@@ -666,8 +723,8 @@ class ClimateListCard extends HTMLElement {
           min-width: calc(108px * var(--clc-scale));
           max-width: calc(165px * var(--clc-scale));
           border-radius: calc(6px * var(--clc-scale));
-          border: 1px solid rgba(255, 255, 255, 0.18);
-          background: rgba(0, 0, 0, 0.34);
+          border: 1px solid var(--clc-fan-border);
+          background: var(--clc-fan-bg);
           color: var(--primary-text-color);
           font-size: calc(0.72rem * var(--clc-font-scale));
           padding: 0 calc(6px * var(--clc-scale));
@@ -678,8 +735,8 @@ class ClimateListCard extends HTMLElement {
           display: inline-flex;
           align-items: center;
           gap: calc(2px * var(--clc-scale));
-          background: rgba(0, 0, 0, 0.34);
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          background: var(--clc-temp-bg);
+          border: 1px solid var(--clc-temp-border);
           border-radius: calc(9px * var(--clc-scale));
           padding: calc(2px * var(--clc-scale));
           transition: opacity 0.2s ease;
@@ -709,7 +766,7 @@ class ClimateListCard extends HTMLElement {
           height: calc(26px * var(--clc-scale));
         }
         .temp-btn:hover {
-          background: rgba(255, 255, 255, 0.12);
+          background: var(--clc-surface-tint);
         }
         .temp-btn:active {
           transform: scale(0.95);
@@ -749,6 +806,10 @@ class ClimateListCard extends HTMLElement {
           align-items: center;
           justify-content: center;
           transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        ha-card[data-theme="light"] .mode-btn:not(.active) {
+          background: color-mix(in srgb, var(--mode-color) 14%, rgba(255, 255, 255, 0.72));
+          color: color-mix(in srgb, var(--mode-color) 75%, #0f172a);
         }
         .mode-btn:hover {
           background: color-mix(in srgb, var(--mode-color) 28%, transparent);
@@ -796,6 +857,8 @@ class ClimateListCard extends HTMLElement {
         <div class="rows"></div>
       </ha-card>
     `;
+
+    this._syncThemeState();
 
     const cardEl = this.shadowRoot.querySelector("ha-card");
     if (cardEl) this._applyModeCssVars(cardEl);
@@ -901,7 +964,7 @@ class ClimateListCard extends HTMLElement {
       }
       targetEl.textContent = "—";
       tempCtrlEl?.classList.remove("dimmed");
-      row.style.setProperty("--row-accent", "rgba(158, 158, 158, 0.35)");
+      row.style.setProperty("--row-accent", "var(--clc-row-accent-off)");
       this._applyRowGlow(row, null);
       return;
     }
@@ -929,7 +992,7 @@ class ClimateListCard extends HTMLElement {
 
     row.style.setProperty(
       "--row-accent",
-      mode === "off" ? "rgba(158, 158, 158, 0.45)" : meta.color
+      mode === "off" ? "var(--clc-row-accent-off)" : meta.color
     );
 
     const shouldDimTemp = this._config.dim_inactive_temp && mode === "off";
