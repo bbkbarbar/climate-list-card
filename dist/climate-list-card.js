@@ -130,6 +130,10 @@ class ClimateListCard extends HTMLElement {
       ).map((m) => String(m).toLowerCase())
     );
 
+    let layoutMode = "auto";
+    if (config.layout_mode === "row" || config.force_row === true) layoutMode = "row";
+    else if (config.layout_mode === "stacked" || config.force_row === false) layoutMode = "stacked";
+
     this._config = {
       title: config.title ?? "Klímák",
       entities: config.entities.map((item) =>
@@ -142,6 +146,7 @@ class ClimateListCard extends HTMLElement {
       dim_inactive_temp: config.dim_inactive_temp ?? true,
       show_bulk_actions: config.show_bulk_actions ?? true,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
+      layout_mode: layoutMode, // "auto" | "row" | "stacked"
       hidden_modes: hiddenModes,
       mode_meta: modeMeta,
       show_fan_mode: config.show_fan_mode ?? true,
@@ -205,7 +210,8 @@ class ClimateListCard extends HTMLElement {
     const count = this._config?.entities?.length ?? 1;
     const hasTitle = Boolean(this._config?.title) || Boolean(this._config?.show_bulk_actions);
     const offset = Number(this._config?.rows_offset ?? 0);
-    const rows = Math.max(1, count + (hasTitle ? 1 : 0) + (Number.isFinite(offset) ? offset : 0));
+    const mult = this._config?.layout_mode === "stacked" ? 2 : 1;
+    const rows = Math.max(1, count * mult + (hasTitle ? 1 : 0) + (Number.isFinite(offset) ? offset : 0));
 
     return {
       columns: "full",
@@ -358,12 +364,19 @@ class ClimateListCard extends HTMLElement {
   _render() {
     if (!this._config) return;
     const cfg = this._config;
-    const compactClass = cfg.compact ? "compact" : "";
+    const classes = [
+      cfg.compact ? "compact" : "",
+      cfg.layout_mode === "row" ? "force-row" : "",
+      cfg.layout_mode === "stacked" ? "force-stacked" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
+          container-type: inline-size;
           --clc-scale: 1;
           --clc-font-scale: var(--clc-scale);
           --clc-icon-scale: var(--clc-scale);
@@ -373,12 +386,14 @@ class ClimateListCard extends HTMLElement {
         ha-card {
           padding: calc(10px * var(--clc-scale)) calc(12px * var(--clc-scale));
           overflow: visible;
+          box-sizing: border-box;
         }
         .header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: calc(8px * var(--clc-scale));
+          flex-wrap: wrap;
+          gap: calc(6px * var(--clc-scale));
           font-size: calc(1rem * var(--clc-font-scale));
           font-weight: 600;
           padding: 0 2px calc(8px * var(--clc-scale)) 2px;
@@ -393,6 +408,7 @@ class ClimateListCard extends HTMLElement {
         .bulk-actions {
           display: inline-flex;
           align-items: center;
+          flex-wrap: wrap;
           gap: calc(4px * var(--clc-scale));
           flex-shrink: 0;
         }
@@ -451,6 +467,7 @@ class ClimateListCard extends HTMLElement {
           overflow: hidden;
           display: grid;
           grid-template-columns: minmax(110px, 1fr) auto auto;
+          grid-template-areas: "info temp mode";
           align-items: center;
           gap: calc(8px * var(--clc-scale));
           padding: calc(5px * var(--clc-scale)) calc(8px * var(--clc-scale));
@@ -464,6 +481,69 @@ class ClimateListCard extends HTMLElement {
           padding: calc(3px * var(--clc-scale)) calc(6px * var(--clc-scale));
           gap: calc(6px * var(--clc-scale));
         }
+        .info { grid-area: info; }
+        .temp-ctrl { grid-area: temp; justify-self: end; }
+        .mode-wrap { grid-area: mode; justify-self: end; }
+
+        /* Közepes kártyaszélesség (pl. 3-4 oszlopos tablet): módok külön sorba törnek */
+        @container (max-width: 519px) {
+          ha-card:not(.force-row) .row {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+              "info temp"
+              "mode mode";
+            row-gap: calc(6px * var(--clc-scale));
+          }
+          ha-card:not(.force-row) .mode-wrap {
+            justify-self: stretch;
+          }
+          ha-card:not(.force-row) .mode-buttons {
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+          }
+        }
+
+        /* Keskeny kártyaszélesség (pl. 4 kártya egymás mellett FullHD fekvő nézetben) */
+        @container (max-width: 379px) {
+          ha-card:not(.force-row) .row {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas:
+              "info"
+              "temp"
+              "mode";
+            row-gap: calc(6px * var(--clc-scale));
+            padding: calc(6px * var(--clc-scale)) calc(8px * var(--clc-scale));
+          }
+          ha-card:not(.force-row) .temp-ctrl {
+            justify-self: stretch;
+            justify-content: space-between;
+          }
+          ha-card:not(.force-row) .mode-buttons {
+            justify-content: space-between;
+          }
+          ha-card:not(.force-row) .mode-btn {
+            flex: 1 1 calc(30px * var(--clc-scale));
+          }
+        }
+
+        /* Kézi stacked kényszerítés */
+        ha-card.force-stacked .row {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            "info temp"
+            "mode mode";
+          row-gap: calc(6px * var(--clc-scale));
+        }
+        ha-card.force-stacked .mode-wrap {
+          justify-self: stretch;
+        }
+        ha-card.force-stacked .mode-buttons {
+          width: 100%;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+
         .row.glow-active {
           border-color: rgba(var(--glow-rgb), 0.65);
           background:
@@ -560,7 +640,8 @@ class ClimateListCard extends HTMLElement {
         .sub-row {
           display: flex;
           align-items: center;
-          gap: calc(6px * var(--clc-scale));
+          flex-wrap: wrap;
+          gap: calc(4px * var(--clc-scale)) calc(6px * var(--clc-scale));
           min-width: 0;
           margin-top: calc(1px * var(--clc-scale));
         }
@@ -678,7 +759,7 @@ class ClimateListCard extends HTMLElement {
         .mode-btn[data-mode="auto"],
         .mode-btn[data-mode="heat_cool"] { --mode-color: var(--clc-color-auto, #43a047); }
       </style>
-      <ha-card class="${compactClass}">
+      <ha-card class="${classes}">
         ${
           cfg.title || cfg.show_bulk_actions
             ? `
