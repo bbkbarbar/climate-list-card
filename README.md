@@ -1,4 +1,5 @@
 # Climate List Card
+![Ikon](brand/icon.png) 
 
 Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kártya tetszőleges számú `climate` (split-klíma / termosztát) entitás kezeléséhez. Kiváltja az egymásra pakolt, különálló `climate` kártyákat, így csökkenti a felesleges függőleges hézagokat és a rácsos elrendezésekben fellépő széthúzódást.
 
