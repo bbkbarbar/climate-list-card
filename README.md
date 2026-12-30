@@ -38,6 +38,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `row_height` | `number` | `null` | Fix minimum sormagasság pixelben (`28`–`200`), felülírja a `scale` alapú sormagasságot. |
 | `active_glow` | `boolean` | `true` | Bekapcsolja a sor belső/külső ragyogását aktív fűtés (`heat`) vagy hűtés (`cool`) esetén. |
 | `glow_intensity` | `number` | `1` | A ragyogás erőssége (`0.2`–`2.5`). |
+| `hvac_modes` | `object` | beépített | Egyedi mód-címkék (`label`), ikonok (`icon`), színek (`color`) és opcionális ragyogási szín (`glow_color`) felülírása módonként. |
+| `modes` | `object` | `{}` | A `hvac_modes` aliasként működő alternatív neve. |
 
 ### Entitás-szintű mezők (`entities` elemein belül)
 
@@ -78,6 +80,20 @@ hidden_modes:                    # alternatíva: exclude_modes (ugyanazt a szűr
   - heat_cool
   # - dry
   # - fan_only
+hvac_modes:                      # alternatíva: modes (ugyanazt a felülírást végzi)
+  heat:
+    label: Fűtés
+    icon: mdi:fire
+    color: "#ff7043"
+    # glow_color: "#ff5722"
+  # fan_only:
+  #   label: Légkeverés
+  #   icon: mdi:fan
+  #   color: "#00acc1"
+  # dry:
+  #   label: Párátlanít
+  #   icon: mdi:water-percent
+  #   color: "#fbc02d"
 step: 1                          # alternatíva: 0.5 (vagy entitásonként megadva)
 scale: 1.2                       # alternatíva: 0.85–3.0 közötti érték
 # font_scale: 1.15               # alternatíva: elhagyva a scale értékét követi

@@ -8,9 +8,34 @@ const HVAC_META = {
   heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
 };
 
+const FAN_META = {
+  auto: { label: "Automatikus", short: "Auto", icon: "mdi:fan-auto" },
+  low: { label: "Alacsony", short: "Low", icon: "mdi:fan-speed-1" },
+  "medium low": { label: "Közepes-alacsony", short: "Med-L", icon: "mdi:fan-speed-1" },
+  medium_low: { label: "Közepes-alacsony", short: "Med-L", icon: "mdi:fan-speed-1" },
+  medium: { label: "Közepes", short: "Med", icon: "mdi:fan-speed-2" },
+  "medium high": { label: "Közepes-magas", short: "Med-H", icon: "mdi:fan-speed-2" },
+  medium_high: { label: "Közepes-magas", short: "Med-H", icon: "mdi:fan-speed-2" },
+  high: { label: "Magas", short: "High", icon: "mdi:fan-speed-3" },
+  quiet: { label: "Csendes", short: "Quiet", icon: "mdi:volume-off" },
+  silent: { label: "Néma", short: "Silent", icon: "mdi:volume-off" },
+  turbo: { label: "Turbó", short: "Turbo", icon: "mdi:fan-chevron-up" },
+};
+
 const MODE_ORDER = ["heat", "fan_only", "dry", "cool", "off", "auto", "heat_cool"];
 
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
+
+const hexToRgb = (hex) => {
+  if (typeof hex !== "string") return null;
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+};
 
 class ClimateListCard extends HTMLElement {
   constructor() {
@@ -56,6 +81,55 @@ class ClimateListCard extends HTMLElement {
         ? Number(config.rows_offset)
         : 0;
 
+    const customModesRaw =
+      (config.hvac_modes && typeof config.hvac_modes === "object" && !Array.isArray(config.hvac_modes)
+        ? config.hvac_modes
+        : null) ||
+      (config.modes && typeof config.modes === "object" && !Array.isArray(config.modes)
+        ? config.modes
+        : {});
+
+    const modeMeta = {};
+    for (const [key, base] of Object.entries(HVAC_META)) {
+      modeMeta[key] = { ...base };
+    }
+    for (const [rawKey, override] of Object.entries(customModesRaw)) {
+      const key = String(rawKey).toLowerCase();
+      if (!override || typeof override !== "object") continue;
+      modeMeta[key] = {
+        label: override.label ?? modeMeta[key]?.label ?? key,
+        icon: override.icon ?? modeMeta[key]?.icon ?? "mdi:thermostat",
+        color: override.color ?? modeMeta[key]?.color ?? "#9e9e9e",
+        glow_color: override.glow_color ?? override.color ?? modeMeta[key]?.color ?? "#9e9e9e",
+      };
+    }
+
+    const customFanRaw =
+      config.fan_modes && typeof config.fan_modes === "object" && !Array.isArray(config.fan_modes)
+        ? config.fan_modes
+        : {};
+
+    const fanMeta = {};
+    for (const [key, base] of Object.entries(FAN_META)) {
+      fanMeta[key] = { ...base };
+    }
+    for (const [rawKey, override] of Object.entries(customFanRaw)) {
+      const key = String(rawKey).toLowerCase();
+      if (!override || typeof override !== "object") continue;
+      fanMeta[key] = {
+        label: override.label ?? fanMeta[key]?.label ?? rawKey,
+        short: override.short ?? override.label ?? fanMeta[key]?.short ?? rawKey,
+        icon: override.icon ?? fanMeta[key]?.icon ?? "mdi:fan",
+      };
+    }
+
+    const fanModesFor = new Set(
+      (Array.isArray(config.fan_modes_for)
+        ? config.fan_modes_for
+        : ["cool", "dry", "fan_only"]
+      ).map((m) => String(m).toLowerCase())
+    );
+
     this._config = {
       title: config.title ?? "Klímák",
       entities: config.entities.map((item) =>
@@ -69,6 +143,10 @@ class ClimateListCard extends HTMLElement {
       show_bulk_actions: config.show_bulk_actions ?? true,
       mode_control: config.mode_control ?? "select", // "select" | "buttons"
       hidden_modes: hiddenModes,
+      mode_meta: modeMeta,
+      show_fan_mode: config.show_fan_mode ?? true,
+      fan_modes_for: fanModesFor,
+      fan_meta: fanMeta,
       step: config.step !== undefined ? Number(config.step) : 1,
       rows_offset: rowsOffset,
       scale,
@@ -79,6 +157,22 @@ class ClimateListCard extends HTMLElement {
 
     this._applyHostScale();
     this._render();
+  }
+
+  _modeMeta(mode) {
+    const key = String(mode || "").toLowerCase();
+    return (
+      this._config?.mode_meta?.[key] ||
+      HVAC_META[key] || { label: mode, icon: "mdi:thermostat", color: "#9e9e9e", glow_color: "#9e9e9e" }
+    );
+  }
+
+  _fanMeta(fanMode) {
+    const key = String(fanMode || "").toLowerCase();
+    return (
+      this._config?.fan_meta?.[key] ||
+      FAN_META[key] || { label: fanMode, short: fanMode, icon: "mdi:fan" }
+    );
   }
 
   _applyHostScale() {
@@ -185,6 +279,14 @@ class ClimateListCard extends HTMLElement {
     });
   }
 
+  _setFanMode(entityId, fanMode) {
+    if (!this._hass || !fanMode) return;
+    this._hass.callService("climate", "set_fan_mode", {
+      entity_id: entityId,
+      fan_mode: fanMode,
+    });
+  }
+
   _bulkSetMode(mode) {
     if (!this._hass || !this._config) return;
     this._config.entities.forEach((rawItem) => {
@@ -228,6 +330,29 @@ class ClimateListCard extends HTMLElement {
     if (mode === "cool" && cur > tgt) return "cool";
     if (mode === "dry" && cur >= tgt) return "dry";
     return null;
+  }
+
+  _applyRowGlow(row, glowMode) {
+    row.classList.remove("glow-heat", "glow-cool", "glow-dry", "glow-active");
+    row.style.removeProperty("--glow-rgb");
+    if (!glowMode) return;
+
+    const meta = this._modeMeta(glowMode);
+    const rgb = hexToRgb(meta.glow_color || meta.color);
+    if (rgb) {
+      row.style.setProperty("--glow-rgb", `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+      row.classList.add("glow-active");
+    } else if (glowMode === "heat" || glowMode === "cool" || glowMode === "dry") {
+      row.classList.add(`glow-${glowMode}`);
+    }
+  }
+
+  _applyModeCssVars(container) {
+    const metaMap = this._config?.mode_meta || HVAC_META;
+    for (const [mode, meta] of Object.entries(metaMap)) {
+      if (!meta?.color) continue;
+      container.style.setProperty(`--clc-color-${mode}`, meta.color);
+    }
   }
 
   _render() {
@@ -294,24 +419,24 @@ class ClimateListCard extends HTMLElement {
           transform: scale(0.95);
         }
         .bulk-btn[data-bulk="heat"] {
-          border-color: rgba(255, 112, 67, 0.45);
-          color: #ff9e80;
+          border-color: color-mix(in srgb, var(--clc-color-heat, #ff7043) 55%, transparent);
+          color: var(--clc-color-heat, #ff7043);
         }
         .bulk-btn[data-bulk="fan_only"] {
-          border-color: rgba(0, 172, 193, 0.48);
-          color: #80deea;
+          border-color: color-mix(in srgb, var(--clc-color-fan_only, #00acc1) 55%, transparent);
+          color: var(--clc-color-fan_only, #00acc1);
         }
         .bulk-btn[data-bulk="dry"] {
-          border-color: rgba(212, 163, 115, 0.5);
-          color: #ebd0b0;
+          border-color: color-mix(in srgb, var(--clc-color-dry, #d4a373) 55%, transparent);
+          color: var(--clc-color-dry, #d4a373);
         }
         .bulk-btn[data-bulk="cool"] {
-          border-color: rgba(41, 182, 246, 0.45);
-          color: #81d4fa;
+          border-color: color-mix(in srgb, var(--clc-color-cool, #29b6f6) 55%, transparent);
+          color: var(--clc-color-cool, #29b6f6);
         }
         .bulk-btn[data-bulk="off"] {
-          border-color: rgba(158, 158, 158, 0.4);
-          color: #cfd8dc;
+          border-color: color-mix(in srgb, var(--clc-color-off, #757575) 55%, transparent);
+          color: var(--clc-color-off, #757575);
         }
         .bulk-btn ha-icon {
           --mdc-icon-size: calc(14px * var(--clc-icon-scale));
@@ -338,6 +463,21 @@ class ClimateListCard extends HTMLElement {
         .compact .row {
           padding: calc(3px * var(--clc-scale)) calc(6px * var(--clc-scale));
           gap: calc(6px * var(--clc-scale));
+        }
+        .row.glow-active {
+          border-color: rgba(var(--glow-rgb), 0.65);
+          background:
+            linear-gradient(
+              90deg,
+              rgba(var(--glow-rgb), calc(0.26 * var(--clc-glow-intensity))) 0%,
+              rgba(var(--glow-rgb), calc(0.11 * var(--clc-glow-intensity))) 55%,
+              rgba(var(--glow-rgb), calc(0.18 * var(--clc-glow-intensity))) 100%
+            ),
+            rgba(var(--glow-rgb), 0.08);
+          box-shadow:
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.35),
+            inset 0 0 calc(16px * var(--clc-glow-intensity)) rgba(var(--glow-rgb), 0.28),
+            inset 0 1px 0 rgba(255, 255, 255, 0.22);
         }
         .row.glow-heat {
           border-color: rgba(255, 112, 67, 0.65);
@@ -417,12 +557,31 @@ class ClimateListCard extends HTMLElement {
           text-overflow: ellipsis;
           color: var(--primary-text-color);
         }
+        .sub-row {
+          display: flex;
+          align-items: center;
+          gap: calc(6px * var(--clc-scale));
+          min-width: 0;
+          margin-top: calc(1px * var(--clc-scale));
+        }
         .sub {
           font-size: calc(0.74rem * var(--clc-font-scale));
           color: var(--secondary-text-color);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .fan-select {
+          height: calc(20px * var(--clc-scale));
+          max-width: calc(96px * var(--clc-scale));
+          border-radius: calc(6px * var(--clc-scale));
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          background: rgba(0, 0, 0, 0.28);
+          color: var(--primary-text-color);
+          font-size: calc(0.7rem * var(--clc-font-scale));
+          padding: 0 calc(4px * var(--clc-scale));
+          cursor: pointer;
+          flex-shrink: 0;
         }
         .temp-ctrl {
           display: inline-flex;
@@ -511,13 +670,13 @@ class ClimateListCard extends HTMLElement {
           color: #ffffff;
           box-shadow: 0 0 0 1px color-mix(in srgb, var(--mode-color) 40%, transparent);
         }
-        .mode-btn[data-mode="off"] { --mode-color: #757575; }
-        .mode-btn[data-mode="heat"] { --mode-color: #ff7043; }
-        .mode-btn[data-mode="cool"] { --mode-color: #29b6f6; }
-        .mode-btn[data-mode="fan_only"] { --mode-color: #00acc1; }
-        .mode-btn[data-mode="dry"] { --mode-color: #d4a373; }
+        .mode-btn[data-mode="off"] { --mode-color: var(--clc-color-off, #757575); }
+        .mode-btn[data-mode="heat"] { --mode-color: var(--clc-color-heat, #ff7043); }
+        .mode-btn[data-mode="cool"] { --mode-color: var(--clc-color-cool, #29b6f6); }
+        .mode-btn[data-mode="fan_only"] { --mode-color: var(--clc-color-fan_only, #00acc1); }
+        .mode-btn[data-mode="dry"] { --mode-color: var(--clc-color-dry, #d4a373); }
         .mode-btn[data-mode="auto"],
-        .mode-btn[data-mode="heat_cool"] { --mode-color: #43a047; }
+        .mode-btn[data-mode="heat_cool"] { --mode-color: var(--clc-color-auto, #43a047); }
       </style>
       <ha-card class="${compactClass}">
         ${
@@ -529,11 +688,11 @@ class ClimateListCard extends HTMLElement {
               cfg.show_bulk_actions
                 ? `
               <div class="bulk-actions">
-                <button type="button" class="bulk-btn" data-bulk="heat" title="Összes fűtés"><ha-icon icon="mdi:fire"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="fan_only" title="Összes ventilátor"><ha-icon icon="mdi:fan"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="dry" title="Összes párátlanítás"><ha-icon icon="mdi:water-percent"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="cool" title="Összes hűtés"><ha-icon icon="mdi:snowflake"></ha-icon></button>
-                <button type="button" class="bulk-btn" data-bulk="off" title="Összes kikapcsolása"><ha-icon icon="mdi:power"></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="heat"><ha-icon></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="fan_only"><ha-icon></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="dry"><ha-icon></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="cool"><ha-icon></ha-icon></button>
+                <button type="button" class="bulk-btn" data-bulk="off"><ha-icon></ha-icon></button>
               </div>
             `
                 : ""
@@ -546,6 +705,9 @@ class ClimateListCard extends HTMLElement {
       </ha-card>
     `;
 
+    const cardEl = this.shadowRoot.querySelector("ha-card");
+    if (cardEl) this._applyModeCssVars(cardEl);
+
     if (cfg.title) {
       const titleEl = this.shadowRoot.querySelector(".title-text");
       if (titleEl) titleEl.textContent = cfg.title;
@@ -553,7 +715,13 @@ class ClimateListCard extends HTMLElement {
 
     if (cfg.show_bulk_actions) {
       this.shadowRoot.querySelectorAll(".bulk-btn[data-bulk]").forEach((btn) => {
-        btn.addEventListener("click", () => this._bulkSetMode(btn.dataset.bulk));
+        const mode = btn.dataset.bulk;
+        const meta = this._modeMeta(mode);
+        btn.title = `Összes ${meta.label.toLowerCase()}`;
+        const iconEl = btn.querySelector("ha-icon");
+        if (iconEl) iconEl.setAttribute("icon", meta.icon);
+        btn.style.setProperty("--mode-color", meta.color);
+        btn.addEventListener("click", () => this._bulkSetMode(mode));
       });
     }
 
@@ -570,7 +738,10 @@ class ClimateListCard extends HTMLElement {
           <div class="icon-wrap"><ha-icon></ha-icon></div>
           <div class="text">
             <div class="name"></div>
-            <div class="sub"></div>
+            <div class="sub-row">
+              <div class="sub"></div>
+              <div class="fan-wrap"></div>
+            </div>
           </div>
         </div>
         <div class="temp-ctrl">
@@ -622,6 +793,7 @@ class ClimateListCard extends HTMLElement {
     const stateObj = this._hass.states[entityId];
     const nameEl = row.querySelector(".name");
     const subEl = row.querySelector(".sub");
+    const fanWrapEl = row.querySelector(".fan-wrap");
     const iconEl = row.querySelector(".icon-wrap ha-icon");
     const iconWrapEl = row.querySelector(".icon-wrap");
     const tempCtrlEl = row.querySelector(".temp-ctrl");
@@ -631,14 +803,18 @@ class ClimateListCard extends HTMLElement {
     if (!stateObj) {
       nameEl.textContent = itemCfg.name || entityId;
       subEl.textContent = "Nem elérhető";
+      if (fanWrapEl) {
+        fanWrapEl.dataset.sig = "";
+        fanWrapEl.replaceChildren();
+      }
       targetEl.textContent = "—";
       tempCtrlEl?.classList.remove("dimmed");
-      row.classList.remove("glow-heat", "glow-cool", "glow-dry");
+      this._applyRowGlow(row, null);
       return;
     }
 
     const mode = stateObj.state;
-    const meta = HVAC_META[mode] || { label: mode, icon: "mdi:thermostat", color: "#9e9e9e" };
+    const meta = this._modeMeta(mode);
     const currentTemp = stateObj.attributes.current_temperature;
     const targetTemp =
       this._pendingTemps.get(entityId) ??
@@ -662,9 +838,47 @@ class ClimateListCard extends HTMLElement {
     tempCtrlEl?.classList.toggle("dimmed", shouldDimTemp);
 
     const glowMode = this._getGlowMode(mode, currentTemp, targetTemp);
-    row.classList.toggle("glow-heat", glowMode === "heat");
-    row.classList.toggle("glow-cool", glowMode === "cool");
-    row.classList.toggle("glow-dry", glowMode === "dry");
+    this._applyRowGlow(row, glowMode);
+
+    if (fanWrapEl) {
+      const fanModes = Array.isArray(stateObj.attributes.fan_modes)
+        ? stateObj.attributes.fan_modes
+        : [];
+      const currentFan = stateObj.attributes.fan_mode;
+      const showFan =
+        this._config.show_fan_mode &&
+        this._config.fan_modes_for.has(String(mode).toLowerCase()) &&
+        fanModes.length > 0;
+
+      if (!showFan) {
+        if (fanWrapEl.dataset.sig !== "") {
+          fanWrapEl.dataset.sig = "";
+          fanWrapEl.replaceChildren();
+        }
+      } else {
+        const fanSig = `${currentFan ?? ""}|${fanModes.join(",")}`;
+        if (fanWrapEl.dataset.sig !== fanSig) {
+          fanWrapEl.dataset.sig = fanSig;
+          const select = document.createElement("select");
+          select.className = "fan-select";
+          select.title = "Ventilátor fokozat";
+          fanModes.forEach((fm) => {
+            const fMeta = this._fanMeta(fm);
+            const opt = document.createElement("option");
+            opt.value = fm;
+            opt.textContent = fMeta.short || fMeta.label || fm;
+            if (fm === currentFan) opt.selected = true;
+            select.appendChild(opt);
+          });
+          select.addEventListener("click", (e) => e.stopPropagation());
+          select.addEventListener("change", (e) => {
+            e.stopPropagation();
+            this._setFanMode(entityId, e.target.value);
+          });
+          fanWrapEl.replaceChildren(select);
+        }
+      }
+    }
 
     const signature = `${this._config.mode_control}|${mode}|${modes.join(",")}`;
     if (modeWrapEl.dataset.sig === signature) return;
@@ -674,12 +888,13 @@ class ClimateListCard extends HTMLElement {
       const box = document.createElement("div");
       box.className = "mode-buttons";
       modes.forEach((m) => {
-        const mMeta = HVAC_META[m] || { label: m, icon: "mdi:thermostat" };
+        const mMeta = this._modeMeta(m);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.mode = m;
         btn.className = `mode-btn ${m === mode ? "active" : ""}`;
         btn.title = mMeta.label;
+        btn.style.setProperty("--mode-color", mMeta.color);
         const icon = document.createElement("ha-icon");
         icon.setAttribute("icon", mMeta.icon);
         btn.appendChild(icon);
@@ -694,7 +909,7 @@ class ClimateListCard extends HTMLElement {
       const select = document.createElement("select");
       select.className = "mode-select";
       modes.forEach((m) => {
-        const mMeta = HVAC_META[m] || { label: m };
+        const mMeta = this._modeMeta(m);
         const opt = document.createElement("option");
         opt.value = m;
         opt.textContent = mMeta.label;
@@ -714,5 +929,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "climate-list-card",
   name: "Climate List Card",
-  description: "Kompakt, tetszőleges számú klíma-entitást kezelő kártya.",
+  description: "Kompakt, tetszőleges számú klímaentitást kezelő kártya.",
 });
