@@ -1,8 +1,8 @@
 const HVAC_META = {
   off: { label: "Ki", icon: "mdi:power", color: "#757575" },
   heat: { label: "Fűtés", icon: "mdi:fire", color: "#ff7043" },
-  cool: { label: "Hűtés", icon: "mdi:snowflake", color: "#29b6f6" },
-  fan_only: { label: "Ventilátor", icon: "mdi:fan", color: "#00acc1" },
+  cool: { label: "Hűtés", icon: "mdi:snowflake", color: "#2196f3" },
+  fan_only: { label: "Ventilátor", icon: "mdi:fan", color: "#00c896" },
   dry: { label: "Párátlanítás", icon: "mdi:water-percent", color: "#d4a373" },
   auto: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
   heat_cool: { label: "Auto", icon: "mdi:thermostat-auto", color: "#43a047" },
@@ -439,16 +439,16 @@ class ClimateListCard extends HTMLElement {
           color: var(--clc-color-heat, #ff7043);
         }
         .bulk-btn[data-bulk="fan_only"] {
-          border-color: color-mix(in srgb, var(--clc-color-fan_only, #00acc1) 55%, transparent);
-          color: var(--clc-color-fan_only, #00acc1);
+          border-color: color-mix(in srgb, var(--clc-color-fan_only, #00c896) 55%, transparent);
+          color: var(--clc-color-fan_only, #00c896);
         }
         .bulk-btn[data-bulk="dry"] {
           border-color: color-mix(in srgb, var(--clc-color-dry, #d4a373) 55%, transparent);
           color: var(--clc-color-dry, #d4a373);
         }
         .bulk-btn[data-bulk="cool"] {
-          border-color: color-mix(in srgb, var(--clc-color-cool, #29b6f6) 55%, transparent);
-          color: var(--clc-color-cool, #29b6f6);
+          border-color: color-mix(in srgb, var(--clc-color-cool, #2196f3) 55%, transparent);
+          color: var(--clc-color-cool, #2196f3);
         }
         .bulk-btn[data-bulk="off"] {
           border-color: color-mix(in srgb, var(--clc-color-off, #757575) 55%, transparent);
@@ -584,19 +584,19 @@ class ClimateListCard extends HTMLElement {
             inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(255, 112, 67, 0.22);
         }
         .row.glow-cool {
-          border-color: rgba(41, 182, 246, 0.78);
+          border-color: rgba(33, 150, 243, 0.78);
           background:
             linear-gradient(
               90deg,
-              rgba(41, 182, 246, calc(0.28 * var(--clc-glow-intensity))) 0%,
-              rgba(41, 182, 246, calc(0.11 * var(--clc-glow-intensity))) 55%,
-              rgba(41, 182, 246, calc(0.18 * var(--clc-glow-intensity))) 100%
+              rgba(33, 150, 243, calc(0.28 * var(--clc-glow-intensity))) 0%,
+              rgba(33, 150, 243, calc(0.11 * var(--clc-glow-intensity))) 55%,
+              rgba(33, 150, 243, calc(0.18 * var(--clc-glow-intensity))) 100%
             ),
             rgba(18, 22, 28, 0.66);
           box-shadow:
-            inset 3px 0 0 rgb(41, 182, 246),
-            0 0 calc(12px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.35),
-            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(41, 182, 246, 0.22);
+            inset 3px 0 0 rgb(33, 150, 243),
+            0 0 calc(12px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.35),
+            inset 0 0 calc(14px * var(--clc-glow-intensity)) rgba(33, 150, 243, 0.22);
         }
         .row.glow-dry {
           border-color: rgba(251, 192, 45, 0.78);
@@ -764,8 +764,8 @@ class ClimateListCard extends HTMLElement {
         }
         .mode-btn[data-mode="off"] { --mode-color: var(--clc-color-off, #757575); }
         .mode-btn[data-mode="heat"] { --mode-color: var(--clc-color-heat, #ff7043); }
-        .mode-btn[data-mode="cool"] { --mode-color: var(--clc-color-cool, #29b6f6); }
-        .mode-btn[data-mode="fan_only"] { --mode-color: var(--clc-color-fan_only, #00acc1); }
+        .mode-btn[data-mode="cool"] { --mode-color: var(--clc-color-cool, #2196f3); }
+        .mode-btn[data-mode="fan_only"] { --mode-color: var(--clc-color-fan_only, #00c896); }
         .mode-btn[data-mode="dry"] { --mode-color: var(--clc-color-dry, #d4a373); }
         .mode-btn[data-mode="auto"],
         .mode-btn[data-mode="heat_cool"] { --mode-color: var(--clc-color-auto, #43a047); }
