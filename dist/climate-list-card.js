@@ -157,6 +157,12 @@ class ClimateListCard extends HTMLElement {
       ].map((m) => String(m).toLowerCase())
     );
 
+    const glowIgnoreTempModes = new Set(
+      (Array.isArray(config.glow_ignore_temp_modes) ? config.glow_ignore_temp_modes : []).map((m) =>
+        String(m).toLowerCase()
+      )
+    );
+
     const rowsOffset =
       config.rows_offset !== undefined && Number.isFinite(Number(config.rows_offset))
         ? Number(config.rows_offset)
@@ -228,15 +234,16 @@ class ClimateListCard extends HTMLElement {
       ),
       show_current_temp: config.show_current_temp ?? true,
       show_temp_control: config.show_temp_control ?? true,
-      temp_unit: tempUnitOverride, // "C" | "F" | null (auto HA)
+      temp_unit: tempUnitOverride,
       compact: config.compact ?? true,
       active_glow: config.active_glow ?? true,
       glow_intensity: glowIntensity,
+      glow_ignore_temp_modes: glowIgnoreTempModes,
       dim_inactive_temp: config.dim_inactive_temp ?? true,
       show_bulk_actions: config.show_bulk_actions ?? true,
-      mode_control: config.mode_control ?? "select", // "select" | "buttons"
-      layout_mode: layoutMode, // "auto" | "row" | "stacked"
-      theme: themeOverride, // "auto" | "dark" | "light"
+      mode_control: config.mode_control ?? "select",
+      layout_mode: layoutMode,
+      theme: themeOverride,
       hidden_modes: hiddenModes,
       mode_meta: modeMeta,
       show_fan_mode: config.show_fan_mode ?? true,
@@ -394,8 +401,10 @@ class ClimateListCard extends HTMLElement {
     const stateObj = this._hass.states[entityId];
     if (!stateObj) return;
 
-    const entityUnit = normalizeTempUnit(stateObj.attributes.temperature_unit) ||
-      normalizeTempUnit(this._hass?.config?.unit_system?.temperature) || "C";
+    const entityUnit =
+      normalizeTempUnit(stateObj.attributes.temperature_unit) ||
+      normalizeTempUnit(this._hass?.config?.unit_system?.temperature) ||
+      "C";
     const displayUnit = this._resolveTempUnit(stateObj, itemCfg);
 
     const step = this._getStep(stateObj, itemCfg);
@@ -492,15 +501,38 @@ class ClimateListCard extends HTMLElement {
     return this._sortModes(filtered);
   }
 
-  _getGlowMode(mode, currentTemp, targetTemp) {
+  _ignoresTempForGlow(mode, itemCfg) {
+    const normMode = String(mode || "").toLowerCase();
+    if (!normMode || normMode === "off") return false;
+
+    if (Array.isArray(itemCfg?.glow_ignore_temp_modes)) {
+      const itemSet = new Set(itemCfg.glow_ignore_temp_modes.map((m) => String(m).toLowerCase()));
+      if (itemSet.has(normMode)) return true;
+    }
+
+    if (itemCfg?.glow_ignore_temp === true || itemCfg?.always_glow === true) {
+      return normMode === "cool" || normMode === "dry";
+    }
+
+    return this._config?.glow_ignore_temp_modes?.has(normMode) ?? false;
+  }
+
+  _getGlowMode(mode, currentTemp, targetTemp, itemCfg) {
     if (!this._config?.active_glow) return null;
+    const normMode = String(mode || "").toLowerCase();
+    if (!normMode || normMode === "off") return null;
+
+    if (this._ignoresTempForGlow(normMode, itemCfg)) {
+      return normMode;
+    }
+
     const cur = Number(currentTemp);
     const tgt = Number(targetTemp);
     if (!Number.isFinite(cur) || !Number.isFinite(tgt)) return null;
 
-    if (mode === "heat" && cur < tgt) return "heat";
-    if (mode === "cool" && cur > tgt) return "cool";
-    if (mode === "dry" && cur >= tgt) return "dry";
+    if (normMode === "heat" && cur < tgt) return "heat";
+    if (normMode === "cool" && cur > tgt) return "cool";
+    if (normMode === "dry" && cur >= tgt) return "dry";
     return null;
   }
 
@@ -1192,7 +1224,7 @@ class ClimateListCard extends HTMLElement {
     const shouldDimTemp = this._config.dim_inactive_temp && mode === "off";
     tempCtrlEl?.classList.toggle("dimmed", shouldDimTemp);
 
-    const glowMode = this._getGlowMode(mode, currentTemp, targetTemp);
+    const glowMode = this._getGlowMode(mode, currentTemp, targetTemp, itemCfg);
     this._applyRowGlow(row, glowMode);
 
     if (fanWrapEl) {
