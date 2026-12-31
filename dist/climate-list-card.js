@@ -893,9 +893,53 @@ class ClimateListCard extends HTMLElement {
         .temp-ctrl { grid-area: temp; justify-self: end; align-self: center; }
         .mode-wrap { grid-area: mode; justify-self: end; align-self: center; }
 
+        /* Shared temp-inline layout when stacked (container query <= 519px or force-stacked) */
+        .row.temp-inline {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-rows: auto auto;
+          grid-template-areas:
+            "info temp"
+            "mode mode";
+          row-gap: calc(7px * var(--clc-scale));
+        }
+        .row.temp-inline .temp-ctrl {
+          gap: calc(1px * var(--clc-scale));
+          padding: calc(1px * var(--clc-scale));
+          justify-self: end;
+          justify-content: flex-end;
+        }
+        .row.temp-inline .temp-btn {
+          width: calc(22px * var(--clc-scale));
+          height: calc(24px * var(--clc-scale));
+          font-size: calc(0.95rem * var(--clc-font-scale));
+        }
+        .row.temp-inline .target-temp {
+          min-width: calc(44px * var(--clc-scale));
+          padding: 0 calc(2px * var(--clc-scale));
+          font-size: calc(0.78rem * var(--clc-font-scale));
+        }
+        .row.temp-inline .mode-wrap {
+          justify-self: stretch;
+          min-width: 0;
+        }
+        .row.temp-inline .mode-buttons {
+          display: grid;
+          grid-template-columns: repeat(var(--mode-count, 5), minmax(0, 1fr));
+          gap: calc(6px * var(--clc-scale));
+          width: 100%;
+          flex-wrap: nowrap;
+        }
+        .row.temp-inline .mode-btn {
+          width: 100%;
+          min-width: 0;
+          flex: none;
+          height: calc(34px * var(--clc-scale));
+          border-radius: calc(9px * var(--clc-scale));
+        }
+
         /* Stacked (container query <= 519px) */
         @container (max-width: 519px) {
-          ha-card:not(.force-row) .row {
+          ha-card:not(.force-row) .row:not(.temp-inline) {
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-rows: auto auto;
             grid-template-areas:
@@ -907,38 +951,10 @@ class ClimateListCard extends HTMLElement {
             grid-template-rows: auto;
             grid-template-areas: "info mode";
           }
-          ha-card:not(.force-row) .row.temp-inline {
-            grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-rows: auto auto;
-            grid-template-areas:
-              "info temp"
-              "mode mode";
-          }
-          ha-card:not(.force-row) .row.temp-inline .temp-ctrl {
-            gap: calc(1px * var(--clc-scale));
-            padding: calc(1px * var(--clc-scale));
-          }
-          ha-card:not(.force-row) .row.temp-inline .temp-btn {
-            width: calc(22px * var(--clc-scale));
-            height: calc(24px * var(--clc-scale));
-            font-size: calc(0.95rem * var(--clc-font-scale));
-          }
-          ha-card:not(.force-row) .row.temp-inline .target-temp {
-            min-width: calc(44px * var(--clc-scale));
-            padding: 0 calc(2px * var(--clc-scale));
-            font-size: calc(0.78rem * var(--clc-font-scale));
-          }
-          ha-card:not(.force-row) .row.temp-inline .mode-wrap {
-            justify-self: stretch;
-          }
-          ha-card:not(.force-row) .row.temp-inline .mode-buttons {
-            width: 100%;
-            justify-content: space-between;
-          }
-          ha-card:not(.force-row) .mode-wrap {
+          ha-card:not(.force-row) .row:not(.temp-inline) .mode-wrap {
             justify-self: end;
           }
-          ha-card:not(.force-row) .mode-buttons {
+          ha-card:not(.force-row) .row:not(.temp-inline) .mode-buttons {
             flex-wrap: wrap;
             justify-content: flex-end;
           }
@@ -949,7 +965,7 @@ class ClimateListCard extends HTMLElement {
 
         /* Very narrow mobile (<= 379px) */
         @container (max-width: 379px) {
-          ha-card:not(.force-row) .row {
+          ha-card:not(.force-row) .row:not(.temp-inline) {
             grid-template-columns: minmax(0, 1fr);
             grid-template-rows: auto auto auto;
             grid-template-areas:
@@ -965,35 +981,24 @@ class ClimateListCard extends HTMLElement {
               "info"
               "mode";
           }
-          ha-card:not(.force-row) .row.temp-inline {
-            grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-rows: auto auto;
-            grid-template-areas:
-              "info temp"
-              "mode mode";
-          }
-          ha-card:not(.force-row) .temp-ctrl {
+          ha-card:not(.force-row) .row:not(.temp-inline) .temp-ctrl {
             justify-self: stretch;
             justify-content: space-between;
           }
-          ha-card:not(.force-row) .row.temp-inline .temp-ctrl {
-            justify-self: end;
-            justify-content: flex-end;
-          }
-          ha-card:not(.force-row) .mode-wrap {
+          ha-card:not(.force-row) .row:not(.temp-inline) .mode-wrap {
             justify-self: stretch;
           }
-          ha-card:not(.force-row) .mode-buttons {
+          ha-card:not(.force-row) .row:not(.temp-inline) .mode-buttons {
             width: 100%;
             justify-content: space-between;
           }
-          ha-card:not(.force-row) .mode-btn {
+          ha-card:not(.force-row) .row:not(.temp-inline) .mode-btn {
             flex: 1 1 calc(30px * var(--clc-scale));
           }
         }
 
         /* Forced stacked */
-        ha-card.force-stacked .row {
+        ha-card.force-stacked .row:not(.temp-inline) {
           grid-template-columns: minmax(0, 1fr) auto;
           grid-template-rows: auto auto;
           grid-template-areas:
@@ -1005,41 +1010,13 @@ class ClimateListCard extends HTMLElement {
           grid-template-rows: auto;
           grid-template-areas: "info mode";
         }
-        ha-card.force-stacked .row.temp-inline {
-          grid-template-columns: minmax(0, 1fr) auto;
-          grid-template-rows: auto auto;
-          grid-template-areas:
-            "info temp"
-            "mode mode";
-        }
-        ha-card.force-stacked .row.temp-inline .temp-ctrl {
-          gap: calc(1px * var(--clc-scale));
-          padding: calc(1px * var(--clc-scale));
-        }
-        ha-card.force-stacked .row.temp-inline .temp-btn {
-          width: calc(22px * var(--clc-scale));
-          height: calc(24px * var(--clc-scale));
-          font-size: calc(0.95rem * var(--clc-font-scale));
-        }
-        ha-card.force-stacked .row.temp-inline .target-temp {
-          min-width: calc(44px * var(--clc-scale));
-          padding: 0 calc(2px * var(--clc-scale));
-          font-size: calc(0.78rem * var(--clc-font-scale));
-        }
-        ha-card.force-stacked .row.temp-inline .mode-wrap {
-          justify-self: stretch;
-        }
-        ha-card.force-stacked .row.temp-inline .mode-buttons {
-          width: 100%;
-          justify-content: space-between;
-        }
         ha-card.force-stacked .info {
           align-self: center;
         }
-        ha-card.force-stacked .mode-wrap {
+        ha-card.force-stacked .row:not(.temp-inline) .mode-wrap {
           justify-self: end;
         }
-        ha-card.force-stacked .mode-buttons {
+        ha-card.force-stacked .row:not(.temp-inline) .mode-buttons {
           flex-wrap: wrap;
           justify-content: flex-end;
         }
@@ -1532,6 +1509,7 @@ class ClimateListCard extends HTMLElement {
     if (this._config.mode_control === "buttons") {
       const box = document.createElement("div");
       box.className = "mode-buttons";
+      box.style.setProperty("--mode-count", String(Math.max(1, modes.length)));
       modes.forEach((m) => {
         const mMeta = this._modeMeta(m);
         const btn = document.createElement("button");
