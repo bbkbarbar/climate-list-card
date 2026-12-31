@@ -863,6 +863,8 @@ class ClimateListCard extends HTMLElement {
           flex-direction: column;
           gap: calc(9px * var(--clc-scale));
         }
+
+        /* Default / wide single-row layout */
         .row {
           position: relative;
           overflow: hidden;
@@ -893,53 +895,9 @@ class ClimateListCard extends HTMLElement {
         .temp-ctrl { grid-area: temp; justify-self: end; align-self: center; }
         .mode-wrap { grid-area: mode; justify-self: end; align-self: center; }
 
-        /* Shared temp-inline layout when stacked (container query <= 519px or force-stacked) */
-        .row.temp-inline {
-          grid-template-columns: minmax(0, 1fr) auto;
-          grid-template-rows: auto auto;
-          grid-template-areas:
-            "info temp"
-            "mode mode";
-          row-gap: calc(7px * var(--clc-scale));
-        }
-        .row.temp-inline .temp-ctrl {
-          gap: calc(1px * var(--clc-scale));
-          padding: calc(1px * var(--clc-scale));
-          justify-self: end;
-          justify-content: flex-end;
-        }
-        .row.temp-inline .temp-btn {
-          width: calc(22px * var(--clc-scale));
-          height: calc(24px * var(--clc-scale));
-          font-size: calc(0.95rem * var(--clc-font-scale));
-        }
-        .row.temp-inline .target-temp {
-          min-width: calc(44px * var(--clc-scale));
-          padding: 0 calc(2px * var(--clc-scale));
-          font-size: calc(0.78rem * var(--clc-font-scale));
-        }
-        .row.temp-inline .mode-wrap {
-          justify-self: stretch;
-          min-width: 0;
-        }
-        .row.temp-inline .mode-buttons {
-          display: grid;
-          grid-template-columns: repeat(var(--mode-count, 5), minmax(0, 1fr));
-          gap: calc(6px * var(--clc-scale));
-          width: 100%;
-          flex-wrap: nowrap;
-        }
-        .row.temp-inline .mode-btn {
-          width: 100%;
-          min-width: 0;
-          flex: none;
-          height: calc(34px * var(--clc-scale));
-          border-radius: calc(9px * var(--clc-scale));
-        }
-
-        /* Stacked (container query <= 519px) */
+        /* Stacked (container query <= 519px, unless force-row) */
         @container (max-width: 519px) {
-          ha-card:not(.force-row) .row:not(.temp-inline) {
+          ha-card:not(.force-row) .row {
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-rows: auto auto;
             grid-template-areas:
@@ -950,6 +908,48 @@ class ClimateListCard extends HTMLElement {
           ha-card:not(.force-row) .row.no-temp {
             grid-template-rows: auto;
             grid-template-areas: "info mode";
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-rows: auto auto;
+            grid-template-areas:
+              "info temp"
+              "mode mode";
+            row-gap: calc(7px * var(--clc-scale));
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .temp-ctrl {
+            gap: calc(1px * var(--clc-scale));
+            padding: calc(1px * var(--clc-scale));
+            justify-self: end;
+            justify-content: flex-end;
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .temp-btn {
+            width: calc(22px * var(--clc-scale));
+            height: calc(24px * var(--clc-scale));
+            font-size: calc(0.95rem * var(--clc-font-scale));
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .target-temp {
+            min-width: calc(44px * var(--clc-scale));
+            padding: 0 calc(2px * var(--clc-scale));
+            font-size: calc(0.78rem * var(--clc-font-scale));
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .mode-wrap {
+            justify-self: stretch;
+            min-width: 0;
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .mode-buttons {
+            display: grid;
+            grid-template-columns: repeat(var(--mode-count, 5), minmax(0, 1fr));
+            gap: calc(6px * var(--clc-scale));
+            width: 100%;
+            flex-wrap: nowrap;
+          }
+          ha-card:not(.force-row) .row.temp-inline:not(.no-temp) .mode-btn {
+            width: 100%;
+            min-width: 0;
+            flex: none;
+            height: calc(34px * var(--clc-scale));
+            border-radius: calc(9px * var(--clc-scale));
           }
           ha-card:not(.force-row) .row:not(.temp-inline) .mode-wrap {
             justify-self: end;
@@ -963,7 +963,7 @@ class ClimateListCard extends HTMLElement {
           }
         }
 
-        /* Very narrow mobile (<= 379px) */
+        /* Very narrow mobile (<= 379px, unless force-row) */
         @container (max-width: 379px) {
           ha-card:not(.force-row) .row:not(.temp-inline) {
             grid-template-columns: minmax(0, 1fr);
@@ -998,7 +998,7 @@ class ClimateListCard extends HTMLElement {
         }
 
         /* Forced stacked */
-        ha-card.force-stacked .row:not(.temp-inline) {
+        ha-card.force-stacked .row {
           grid-template-columns: minmax(0, 1fr) auto;
           grid-template-rows: auto auto;
           grid-template-areas:
@@ -1009,6 +1009,48 @@ class ClimateListCard extends HTMLElement {
         ha-card.force-stacked .row.no-temp {
           grid-template-rows: auto;
           grid-template-areas: "info mode";
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-rows: auto auto;
+          grid-template-areas:
+            "info temp"
+            "mode mode";
+          row-gap: calc(7px * var(--clc-scale));
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .temp-ctrl {
+          gap: calc(1px * var(--clc-scale));
+          padding: calc(1px * var(--clc-scale));
+          justify-self: end;
+          justify-content: flex-end;
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .temp-btn {
+          width: calc(22px * var(--clc-scale));
+          height: calc(24px * var(--clc-scale));
+          font-size: calc(0.95rem * var(--clc-font-scale));
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .target-temp {
+          min-width: calc(44px * var(--clc-scale));
+          padding: 0 calc(2px * var(--clc-scale));
+          font-size: calc(0.78rem * var(--clc-font-scale));
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .mode-wrap {
+          justify-self: stretch;
+          min-width: 0;
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .mode-buttons {
+          display: grid;
+          grid-template-columns: repeat(var(--mode-count, 5), minmax(0, 1fr));
+          gap: calc(6px * var(--clc-scale));
+          width: 100%;
+          flex-wrap: nowrap;
+        }
+        ha-card.force-stacked .row.temp-inline:not(.no-temp) .mode-btn {
+          width: 100%;
+          min-width: 0;
+          flex: none;
+          height: calc(34px * var(--clc-scale));
+          border-radius: calc(9px * var(--clc-scale));
         }
         ha-card.force-stacked .info {
           align-self: center;
