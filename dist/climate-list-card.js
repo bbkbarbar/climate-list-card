@@ -32,6 +32,49 @@ const I18N = {
     increase: "Növelés",
     fanTitle: "Ventilátor fokozat",
     bulkAllPrefix: "Összes",
+    editor: {
+      secGeneral: "Általános beállítások",
+      secEntities: "Klíma entitások",
+      secLayout: "Elrendezés és téma",
+      secControls: "Vezérlők és lépésköz",
+      secGlow: "Ragyogás és színek",
+      title: "Cím",
+      compact: "Kompakt sorok",
+      showCurrentTemp: "Aktuális hőmérséklet mutatása",
+      showTempControl: "Hőfok-szabályzó (−/+) mutatása",
+      stackedTempInline: "Hőfok-szabályzó sorba rendezve (keskeny nézet)",
+      tempUnit: "Hőmérséklet mértékegység",
+      dimInactiveTemp: "Inaktív hőfok halványítása",
+      showBulkActions: "Csoportos (bulk) gombok mutatása",
+      modeControl: "Üzemmód-választó típusa",
+      layoutMode: "Elrendezés módja",
+      theme: "Téma",
+      rowsOffset: "Rács sor-eltolás (rows_offset)",
+      scale: "Globális méretezés (scale)",
+      fontScale: "Betűméret szorzó (font_scale)",
+      iconScale: "Ikonméret szorzó (icon_scale)",
+      rowHeight: "Fix sormagasság (px)",
+      showFanMode: "Ventilátor-fokozat választó mutatása",
+      fanModesFor: "Ventilátor-választó módjai (vesszővel)",
+      step: "Lépésköz (step)",
+      respectEntityStep: "Entitás target_temp_step tiszteletben tartása",
+      hiddenModes: "Rejtett módok (vesszővel)",
+      bulkExcludeEntities: "Bulk-ból kizárt entitások (vesszővel)",
+      activeGlow: "Aktív ragyogás (active_glow)",
+      glowIntensity: "Ragyogás erőssége",
+      glowIgnoreTempModes: "Hőfoktól független ragyogás módjai (vesszővel)",
+      addEntity: "Entitás hozzáadása",
+      remove: "Törlés",
+      moveUp: "Fel",
+      moveDown: "Le",
+      entityLabel: "Entitás (climate.*)",
+      nameLabel: "Egyedi név",
+      iconLabel: "Egyedi ikon (mdi:...)",
+      stepLabel: "Lépésköz",
+      hideTempControl: "Hőfok-szabályzó elrejtése",
+      excludeFromBulk: "Kizárás bulk-ból",
+      glowIgnoreTemp: "Hőfoktól független ragyogás",
+    },
     hvac: {
       off: "Ki",
       heat: "Fűtés",
@@ -64,6 +107,49 @@ const I18N = {
     increase: "Increase",
     fanTitle: "Fan mode",
     bulkAllPrefix: "All",
+    editor: {
+      secGeneral: "General settings",
+      secEntities: "Climate entities",
+      secLayout: "Layout & theme",
+      secControls: "Controls & step",
+      secGlow: "Glow & modes",
+      title: "Title",
+      compact: "Compact rows",
+      showCurrentTemp: "Show current temperature",
+      showTempControl: "Show temperature control (−/+)",
+      stackedTempInline: "Inline temp control in stacked mode",
+      tempUnit: "Temperature unit",
+      dimInactiveTemp: "Dim inactive temperature",
+      showBulkActions: "Show bulk actions",
+      modeControl: "Mode control style",
+      layoutMode: "Layout mode",
+      theme: "Theme",
+      rowsOffset: "Grid rows offset",
+      scale: "Scale",
+      fontScale: "Font scale",
+      iconScale: "Icon scale",
+      rowHeight: "Fixed row height (px)",
+      showFanMode: "Show fan mode selector",
+      fanModesFor: "Fan modes for (comma-separated)",
+      step: "Step",
+      respectEntityStep: "Respect entity target_temp_step",
+      hiddenModes: "Hidden modes (comma-separated)",
+      bulkExcludeEntities: "Bulk excluded entities (comma-separated)",
+      activeGlow: "Active glow",
+      glowIntensity: "Glow intensity",
+      glowIgnoreTempModes: "Glow ignore temp modes (comma-separated)",
+      addEntity: "Add entity",
+      remove: "Remove",
+      moveUp: "Up",
+      moveDown: "Down",
+      entityLabel: "Entity (climate.*)",
+      nameLabel: "Custom name",
+      iconLabel: "Custom icon (mdi:...)",
+      stepLabel: "Step",
+      hideTempControl: "Hide temp control",
+      excludeFromBulk: "Exclude from bulk",
+      glowIgnoreTemp: "Glow ignore temp",
+    },
     hvac: {
       off: "Off",
       heat: "Heat",
@@ -174,6 +260,480 @@ const parseCssColorLuminance = (cssColor) => {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 };
 
+class ClimateListCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = null;
+    this._hass = null;
+    this._rendered = false;
+  }
+
+  setConfig(config) {
+    this._config = {
+      type: "custom:climate-list-card",
+      entities: [],
+      ...(config || {}),
+    };
+    if (!this._rendered) {
+      this._render();
+      this._rendered = true;
+    }
+    this._syncValues();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._populateEntityDatalist();
+  }
+
+  _t() {
+    const lang = resolveLang(this._hass);
+    return (I18N[lang] || I18N.en).editor;
+  }
+
+  _emitConfig(nextConfig) {
+    const cleaned = { ...nextConfig };
+    Object.keys(cleaned).forEach((k) => {
+      if (cleaned[k] === undefined) delete cleaned[k];
+    });
+    this._config = cleaned;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        bubbles: true,
+        composed: true,
+        detail: { config: cleaned },
+      })
+    );
+  }
+
+  _setField(key, value) {
+    const next = { ...(this._config || {}) };
+    if (value === "" || value === null || value === undefined) {
+      delete next[key];
+    } else {
+      next[key] = value;
+    }
+    this._emitConfig(next);
+  }
+
+  _setListField(key, rawText) {
+    const items = String(rawText || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    this._setField(key, items.length ? items : undefined);
+  }
+
+  _entities() {
+    const list = Array.isArray(this._config?.entities) ? this._config.entities : [];
+    return list.map((item) => (typeof item === "string" ? { entity: item } : { ...item }));
+  }
+
+  _updateEntity(idx, patch) {
+    const list = this._entities();
+    if (!list[idx]) return;
+    const nextItem = { ...list[idx], ...patch };
+    Object.keys(nextItem).forEach((k) => {
+      if (nextItem[k] === "" || nextItem[k] === null || nextItem[k] === undefined) {
+        delete nextItem[k];
+      }
+    });
+    list[idx] = nextItem;
+    this._emitConfig({ ...(this._config || {}), entities: list });
+    this._renderEntitiesList();
+  }
+
+  _moveEntity(idx, delta) {
+    const list = this._entities();
+    const target = idx + delta;
+    if (target < 0 || target >= list.length) return;
+    const [item] = list.splice(idx, 1);
+    list.splice(target, 0, item);
+    this._emitConfig({ ...(this._config || {}), entities: list });
+    this._renderEntitiesList();
+  }
+
+  _removeEntity(idx) {
+    const list = this._entities();
+    list.splice(idx, 1);
+    this._emitConfig({ ...(this._config || {}), entities: list });
+    this._renderEntitiesList();
+  }
+
+  _addEntity() {
+    const list = this._entities();
+    const climateStates = this._hass
+      ? Object.keys(this._hass.states).filter((id) => id.startsWith("climate."))
+      : [];
+    const unused = climateStates.find((id) => !list.some((e) => e.entity === id));
+    list.push({ entity: unused || "climate.new_climate" });
+    this._emitConfig({ ...(this._config || {}), entities: list });
+    this._renderEntitiesList();
+  }
+
+  _populateEntityDatalist() {
+    const dl = this.shadowRoot?.querySelector("#climate-entities-dl");
+    if (!dl || !this._hass) return;
+    const ids = Object.keys(this._hass.states)
+      .filter((id) => id.startsWith("climate."))
+      .sort();
+    dl.innerHTML = ids.map((id) => `<option value="${id}"></option>`).join("");
+  }
+
+  _render() {
+    const e = this._t();
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; }
+        .editor { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; color: var(--primary-text-color); }
+        details {
+          border: 1px solid var(--divider-color, rgba(128,128,128,0.28));
+          border-radius: 10px;
+          padding: 8px 12px;
+          background: var(--card-background-color, transparent);
+        }
+        summary {
+          font-weight: 600;
+          font-size: 0.95rem;
+          cursor: pointer;
+          user-select: none;
+          padding: 2px 0;
+        }
+        .grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+          gap: 10px;
+          margin-top: 10px;
+        }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field.full { grid-column: 1 / -1; }
+        .field.check {
+          flex-direction: row;
+          align-items: center;
+          gap: 8px;
+          padding-top: 6px;
+        }
+        label { font-size: 0.8rem; color: var(--secondary-text-color); }
+        .field.check label { color: var(--primary-text-color); font-size: 0.85rem; }
+        input[type="text"], input[type="number"], select {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 7px 9px;
+          border-radius: 7px;
+          border: 1px solid var(--divider-color, rgba(128,128,128,0.4));
+          background: var(--secondary-background-color, rgba(128,128,128,0.12));
+          color: var(--primary-text-color);
+          font-size: 0.88rem;
+        }
+        input[type="checkbox"] { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+        .entities-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+        .entity-card {
+          border: 1px solid var(--divider-color, rgba(128,128,128,0.28));
+          border-radius: 8px;
+          padding: 8px 10px;
+          background: rgba(128, 128, 128, 0.06);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .entity-top {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 8px;
+          align-items: center;
+        }
+        .entity-actions { display: inline-flex; gap: 4px; }
+        .entity-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 8px;
+        }
+        .entity-checks { display: flex; flex-wrap: wrap; gap: 12px; }
+        button {
+          padding: 5px 10px;
+          border-radius: 7px;
+          border: 1px solid var(--divider-color, rgba(128,128,128,0.4));
+          background: var(--secondary-background-color, rgba(128,128,128,0.15));
+          color: var(--primary-text-color);
+          cursor: pointer;
+          font-size: 0.82rem;
+        }
+        button.primary {
+          margin-top: 10px;
+          background: var(--primary-color, #03a9f4);
+          color: #fff;
+          border-color: transparent;
+          font-weight: 500;
+        }
+      </style>
+      <div class="editor">
+        <datalist id="climate-entities-dl"></datalist>
+
+        <details open>
+          <summary>${e.secGeneral}</summary>
+          <div class="grid">
+            <div class="field">
+              <label for="cfg-title">${e.title}</label>
+              <input id="cfg-title" type="text" data-key="title" />
+            </div>
+            <div class="field">
+              <label for="cfg-temp-unit">${e.tempUnit}</label>
+              <select id="cfg-temp-unit" data-key="temp_unit">
+                <option value="">Auto</option>
+                <option value="C">°C</option>
+                <option value="F">°F</option>
+              </select>
+            </div>
+            <div class="field check">
+              <input id="cfg-compact" type="checkbox" data-key="compact" />
+              <label for="cfg-compact">${e.compact}</label>
+            </div>
+            <div class="field check">
+              <input id="cfg-show-current-temp" type="checkbox" data-key="show_current_temp" />
+              <label for="cfg-show-current-temp">${e.showCurrentTemp}</label>
+            </div>
+            <div class="field check">
+              <input id="cfg-show-temp-control" type="checkbox" data-key="show_temp_control" />
+              <label for="cfg-show-temp-control">${e.showTempControl}</label>
+            </div>
+            <div class="field check">
+              <input id="cfg-dim-inactive" type="checkbox" data-key="dim_inactive_temp" />
+              <label for="cfg-dim-inactive">${e.dimInactiveTemp}</label>
+            </div>
+            <div class="field check">
+              <input id="cfg-show-bulk" type="checkbox" data-key="show_bulk_actions" />
+              <label for="cfg-show-bulk">${e.showBulkActions}</label>
+            </div>
+          </div>
+        </details>
+
+        <details open>
+          <summary>${e.secEntities}</summary>
+          <div class="entities-list" id="entities-list"></div>
+          <button type="button" class="primary" id="add-entity-btn">+ ${e.addEntity}</button>
+        </details>
+
+        <details>
+          <summary>${e.secLayout}</summary>
+          <div class="grid">
+            <div class="field">
+              <label for="cfg-mode-control">${e.modeControl}</label>
+              <select id="cfg-mode-control" data-key="mode_control">
+                <option value="select">select</option>
+                <option value="buttons">buttons</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-layout-mode">${e.layoutMode}</label>
+              <select id="cfg-layout-mode" data-key="layout_mode">
+                <option value="auto">auto</option>
+                <option value="row">row</option>
+                <option value="stacked">stacked</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-theme">${e.theme}</label>
+              <select id="cfg-theme" data-key="theme">
+                <option value="auto">auto</option>
+                <option value="dark">dark</option>
+                <option value="light">light</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-rows-offset">${e.rowsOffset}</label>
+              <input id="cfg-rows-offset" type="number" step="1" data-key="rows_offset" />
+            </div>
+            <div class="field">
+              <label for="cfg-scale">${e.scale}</label>
+              <input id="cfg-scale" type="number" step="0.05" min="0.7" max="3" data-key="scale" />
+            </div>
+            <div class="field">
+              <label for="cfg-font-scale">${e.fontScale}</label>
+              <input id="cfg-font-scale" type="number" step="0.05" min="0.7" max="3" data-key="font_scale" />
+            </div>
+            <div class="field">
+              <label for="cfg-icon-scale">${e.iconScale}</label>
+              <input id="cfg-icon-scale" type="number" step="0.05" min="0.7" max="3" data-key="icon_scale" />
+            </div>
+            <div class="field">
+              <label for="cfg-row-height">${e.rowHeight}</label>
+              <input id="cfg-row-height" type="number" step="1" min="28" max="200" data-key="row_height" />
+            </div>
+            <div class="field check full">
+              <input id="cfg-stacked-inline" type="checkbox" data-key="stacked_temp_inline" />
+              <label for="cfg-stacked-inline">${e.stackedTempInline}</label>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>${e.secControls}</summary>
+          <div class="grid">
+            <div class="field check">
+              <input id="cfg-show-fan" type="checkbox" data-key="show_fan_mode" />
+              <label for="cfg-show-fan">${e.showFanMode}</label>
+            </div>
+            <div class="field check">
+              <input id="cfg-respect-step" type="checkbox" data-key="respect_entity_step" />
+              <label for="cfg-respect-step">${e.respectEntityStep}</label>
+            </div>
+            <div class="field">
+              <label for="cfg-step">${e.step}</label>
+              <input id="cfg-step" type="number" step="0.1" min="0.1" data-key="step" />
+            </div>
+            <div class="field">
+              <label for="cfg-fan-modes-for">${e.fanModesFor}</label>
+              <input id="cfg-fan-modes-for" type="text" data-list-key="fan_modes_for" />
+            </div>
+            <div class="field">
+              <label for="cfg-hidden-modes">${e.hiddenModes}</label>
+              <input id="cfg-hidden-modes" type="text" data-list-key="hidden_modes" />
+            </div>
+            <div class="field">
+              <label for="cfg-bulk-exclude">${e.bulkExcludeEntities}</label>
+              <input id="cfg-bulk-exclude" type="text" data-list-key="bulk_exclude_entities" />
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>${e.secGlow}</summary>
+          <div class="grid">
+            <div class="field check">
+              <input id="cfg-active-glow" type="checkbox" data-key="active_glow" />
+              <label for="cfg-active-glow">${e.activeGlow}</label>
+            </div>
+            <div class="field">
+              <label for="cfg-glow-intensity">${e.glowIntensity}</label>
+              <input id="cfg-glow-intensity" type="number" step="0.1" min="0.2" max="2.5" data-key="glow_intensity" />
+            </div>
+            <div class="field full">
+              <label for="cfg-glow-ignore-modes">${e.glowIgnoreTempModes}</label>
+              <input id="cfg-glow-ignore-modes" type="text" data-list-key="glow_ignore_temp_modes" />
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
+
+    this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      const handler = () => {
+        if (el.type === "checkbox") {
+          this._setField(key, el.checked);
+        } else if (el.type === "number") {
+          const val = el.value === "" ? undefined : Number(el.value);
+          this._setField(key, Number.isFinite(val) ? val : undefined);
+        } else {
+          this._setField(key, el.value);
+        }
+      };
+      el.addEventListener("change", handler);
+      if (el.type === "text") el.addEventListener("input", handler);
+    });
+
+    this.shadowRoot.querySelectorAll("[data-list-key]").forEach((el) => {
+      const key = el.dataset.listKey;
+      el.addEventListener("change", () => this._setListField(key, el.value));
+    });
+
+    this.shadowRoot.querySelector("#add-entity-btn")?.addEventListener("click", () => this._addEntity());
+    this._populateEntityDatalist();
+  }
+
+  _syncValues() {
+    const cfg = this._config || {};
+    this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      const val = cfg[key];
+      if (el.type === "checkbox") {
+        const defaults = {
+          compact: true,
+          show_current_temp: true,
+          show_temp_control: true,
+          dim_inactive_temp: true,
+          show_bulk_actions: true,
+          show_fan_mode: true,
+          respect_entity_step: true,
+          active_glow: true,
+          stacked_temp_inline: false,
+        };
+        el.checked = val !== undefined ? Boolean(val) : Boolean(defaults[key]);
+      } else {
+        el.value = val !== undefined && val !== null ? String(val) : "";
+      }
+    });
+
+    this.shadowRoot.querySelectorAll("[data-list-key]").forEach((el) => {
+      const key = el.dataset.listKey;
+      const arr = Array.isArray(cfg[key]) ? cfg[key] : [];
+      el.value = arr.join(", ");
+    });
+
+    this._renderEntitiesList();
+  }
+
+  _renderEntitiesList() {
+    const container = this.shadowRoot?.querySelector("#entities-list");
+    if (!container) return;
+    const e = this._t();
+    const list = this._entities();
+
+    container.innerHTML = "";
+    list.forEach((item, idx) => {
+      const card = document.createElement("div");
+      card.className = "entity-card";
+      card.innerHTML = `
+        <div class="entity-top">
+          <input type="text" list="climate-entities-dl" placeholder="${e.entityLabel}" value="${item.entity || ""}" data-field="entity" />
+          <div class="entity-actions">
+            <button type="button" data-act="up" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" data-act="down" ${idx === list.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" data-act="del">✕</button>
+          </div>
+        </div>
+        <div class="entity-grid">
+          <input type="text" placeholder="${e.nameLabel}" value="${item.name || ""}" data-field="name" />
+          <input type="text" placeholder="${e.iconLabel}" value="${item.icon || ""}" data-field="icon" />
+          <input type="number" step="0.1" placeholder="${e.stepLabel}" value="${item.step ?? ""}" data-field="step" />
+        </div>
+        <div class="entity-checks">
+          <label><input type="checkbox" data-check="hide_temp_control" ${item.hide_temp_control ? "checked" : ""} /> ${e.hideTempControl}</label>
+          <label><input type="checkbox" data-check="exclude_from_bulk" ${item.exclude_from_bulk ? "checked" : ""} /> ${e.excludeFromBulk}</label>
+          <label><input type="checkbox" data-check="glow_ignore_temp" ${item.glow_ignore_temp ? "checked" : ""} /> ${e.glowIgnoreTemp}</label>
+        </div>
+      `;
+
+      card.querySelector('[data-act="up"]')?.addEventListener("click", () => this._moveEntity(idx, -1));
+      card.querySelector('[data-act="down"]')?.addEventListener("click", () => this._moveEntity(idx, 1));
+      card.querySelector('[data-act="del"]')?.addEventListener("click", () => this._removeEntity(idx));
+
+      card.querySelectorAll("[data-field]").forEach((inp) => {
+        const field = inp.dataset.field;
+        inp.addEventListener("change", () => {
+          const val =
+            inp.type === "number"
+              ? inp.value === ""
+                ? undefined
+                : Number(inp.value)
+              : inp.value.trim() || undefined;
+          this._updateEntity(idx, { [field]: val });
+        });
+      });
+
+      card.querySelectorAll("[data-check]").forEach((chk) => {
+        const field = chk.dataset.check;
+        chk.addEventListener("change", () => {
+          this._updateEntity(idx, { [field]: chk.checked || undefined });
+        });
+      });
+
+      container.appendChild(card);
+    });
+  }
+}
+
 class ClimateListCard extends HTMLElement {
   constructor() {
     super();
@@ -186,6 +746,22 @@ class ClimateListCard extends HTMLElement {
     this._pendingTimers = new Map();
     this._themeObserver = null;
     this._rafThemeId = null;
+  }
+
+  static getConfigElement() {
+    return document.createElement("climate-list-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const climateIds = hass
+      ? Object.keys(hass.states).filter((id) => id.startsWith("climate.")).slice(0, 2)
+      : [];
+    return {
+      type: "custom:climate-list-card",
+      title: resolveLang(hass) === "hu" ? "Klímák" : "Climate",
+      mode_control: "buttons",
+      entities: climateIds.length ? climateIds : ["climate.living_room"],
+    };
   }
 
   connectedCallback() {
@@ -1636,6 +2212,7 @@ class ClimateListCard extends HTMLElement {
   }
 }
 
+customElements.define("climate-list-card-editor", ClimateListCardEditor);
 customElements.define("climate-list-card", ClimateListCard);
 
 window.customCards = window.customCards || [];
@@ -1644,4 +2221,5 @@ window.customCards.push({
   type: "climate-list-card",
   name: "Climate List Card",
   description: I18N[initialLang].cardDescription,
+  preview: true,
 });
