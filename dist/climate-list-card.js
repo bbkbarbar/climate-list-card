@@ -93,6 +93,23 @@ const MODE_ORDER = ["heat", "fan_only", "dry", "cool", "off", "auto", "heat_cool
 
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
+const getStepDecimals = (step) => {
+  const num = Number(step);
+  if (!Number.isFinite(num) || num <= 0) return 1;
+  const s = String(num);
+  if (s.includes("e-")) {
+    return clamp(parseInt(s.split("e-")[1], 10) || 1, 0, 2);
+  }
+  const parts = s.split(".");
+  return parts[1] ? clamp(parts[1].length, 0, 2) : 0;
+};
+
+const roundToStepPrecision = (val, step = 0.1) => {
+  const decimals = Math.max(1, getStepDecimals(step));
+  const factor = Math.pow(10, decimals);
+  return Math.round(Number(val) * factor) / factor;
+};
+
 const resolveLang = (hass) => {
   const raw =
     hass?.language ||
@@ -328,6 +345,12 @@ class ClimateListCard extends HTMLElement {
 
     const tempUnitOverride = normalizeTempUnit(config.temp_unit ?? config.unit_of_measurement);
 
+    const parsedStep =
+      config.step !== undefined && config.step !== null && config.step !== ""
+        ? Number(config.step)
+        : null;
+    const step = parsedStep !== null && Number.isFinite(parsedStep) && parsedStep > 0 ? parsedStep : null;
+
     return {
       title: config.title !== undefined ? config.title : t.defaultTitle,
       entities: config.entities.map((item) =>
@@ -352,7 +375,8 @@ class ClimateListCard extends HTMLElement {
       show_fan_mode: config.show_fan_mode ?? true,
       fan_modes_for: fanModesFor,
       fan_meta: fanMeta,
-      step: config.step !== undefined ? Number(config.step) : 1,
+      step,
+      respect_entity_step: config.respect_entity_step ?? true,
       rows_offset: rowsOffset,
       scale,
       font_scale: fontScale,
@@ -526,9 +550,33 @@ class ClimateListCard extends HTMLElement {
   }
 
   _getStep(stateObj, itemCfg) {
-    const rawStep = itemCfg.step ?? this._config.step ?? 1;
-    const numStep = Number(rawStep);
-    return Number.isFinite(numStep) && numStep > 0 ? numStep : 1;
+    const rawItemStep =
+      itemCfg?.step !== undefined && itemCfg?.step !== null && itemCfg?.step !== ""
+        ? Number(itemCfg.step)
+        : null;
+    const configuredStep =
+      rawItemStep !== null && Number.isFinite(rawItemStep) && rawItemStep > 0
+        ? rawItemStep
+        : this._config?.step;
+
+    const rawEntityStep = Number(stateObj?.attributes?.target_temp_step);
+    const entityStep =
+      Number.isFinite(rawEntityStep) && rawEntityStep > 0 ? rawEntityStep : null;
+
+    const respectEntityStep =
+      itemCfg?.respect_entity_step !== undefined
+        ? Boolean(itemCfg.respect_entity_step)
+        : Boolean(this._config?.respect_entity_step ?? true);
+
+    if (configuredStep === null) {
+      return entityStep ?? 1;
+    }
+
+    if (respectEntityStep && entityStep !== null && configuredStep < entityStep) {
+      return entityStep;
+    }
+
+    return configuredStep;
   }
 
   _formatTempWithUnit(val, unit) {
@@ -566,7 +614,7 @@ class ClimateListCard extends HTMLElement {
 
     const nextTemp = Math.min(
       maxTemp,
-      Math.max(minTemp, Math.round((Number(baseTemp) + delta * step) * 10) / 10)
+      Math.max(minTemp, roundToStepPrecision(Number(baseTemp) + delta * step, step))
     );
 
     this._pendingTemps.set(entityId, nextTemp);
@@ -582,8 +630,8 @@ class ClimateListCard extends HTMLElement {
       this._pendingTemps.delete(entityId);
       if (targetDisplay === undefined) return;
 
-      const targetEntityUnit =
-        Math.round((convertTempValue(targetDisplay, displayUnit, entityUnit) ?? targetDisplay) * 10) / 10;
+      const converted = convertTempValue(targetDisplay, displayUnit, entityUnit) ?? targetDisplay;
+      const targetEntityUnit = roundToStepPrecision(converted, step);
 
       this._hass.callService("climate", "set_temperature", {
         entity_id: entityId,

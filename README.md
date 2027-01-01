@@ -6,7 +6,7 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 ## Főbb funkciók
 
 - **Egykártyás, kompakt lista:** tetszőleges számú `climate` entitás egyetlen kártyán belül, szobánkénti `more-info` megnyitással (a név/ikon blokkra kattintva).
-- **Célhőmérséklet-állítás (`−` / `+`):** azonnali UI-visszajelzéssel és 350 ms-os debounce-olt `climate.set_temperature` hívással, `°C` vagy `°F` kijelzéssel és automatikus átváltással.
+- **Célhőmérséklet-állítás (`−` / `+`):** azonnali UI-visszajelzéssel és 350 ms-os debounce-olt `climate.set_temperature` hívással, `°C` vagy `°F` kijelzéssel, automatikus átváltással, valamint `0.5` vagy `0.1` fokos lépésköz támogatással (az entitás `target_temp_step` attribútumát figyelembe véve).
 - **Entitás-szintű hőfok-szabályzó elrejtés:** külön-külön is kikapcsolható a `− / +` blokk (`hide_temp_control: true` / `show_temp_control: false`), ha egy sorban csak az üzemmódválasztóra van szükség.
 - **Üzemmódváltás (`hvac_modes`):** választható legördülő (`select`) vagy színezett ikon-gombok (`buttons`) formájában, csoportos (`bulk`) fejlécgombokkal.
 - **Ventilátor-fokozat választó:** opcionálisan megjeleníthető a kiválasztott üzemmódokhoz (`fan_modes_for`).
@@ -55,7 +55,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `show_fan_mode` | `boolean` | `true` | Megjeleníti a ventilátor-fokozat választót a megadott módoknál. |
 | `fan_modes_for` | `list` | `["cool", "dry", "fan_only"]` | Mely `hvac_mode` értékeknél jelenjen meg a ventilátor-választó. |
 | `fan_modes` | `object` | `{}` | Egyedi ventilátor-fokozat címkék (`label`, `short`) és ikonok (`icon`). |
-| `step` | `number` | `1` | Hőmérséklet-lépésköz a `−` / `+` gombokhoz (pl. `0.5` vagy `1`). |
+| `step` | `number` | `null` (auto) | Hőmérséklet-lépésköz a `−` / `+` gombokhoz (pl. `0.1`, `0.5` vagy `1`). Elhagyva az entitás `target_temp_step` attribútumát használja (vagy `1`-et). |
+| `respect_entity_step` | `boolean` | `true` | Ha `true`, a kért `step` értéknél kisebb lépésközt az entitás `target_temp_step` értékére emeli (ha a klíma nem támogat finomabb állítást). |
 | `rows_offset` | `number` | `0` | Finomhangolási eltolás a `getGridOptions()` által számított `rows` értékhez. |
 | `scale` | `number` | `1` | Globális méretezési szorzó (`0.7`–`3.0`). |
 | `font_scale` | `number` | `scale` | Külön szövegméret-szorzó (`0.7`–`3.0`). |
@@ -65,11 +66,9 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `glow_intensity` | `number` | `1` | A ragyogás erőssége (`0.2`–`2.5`). |
 | `hvac_modes` | `object` | beépített | Egyedi mód-címkék (`label`), ikonok (`icon`), színek (`color`) és opcionális ragyogási szín (`glow_color`) felülírása módonként. |
 | `modes` | `object` | `{}` | A `hvac_modes` aliasként működő alternatív neve. |
-| `glow_ignore_temp_modes` | `list` | `[]` | A `hvac_modes` aliasként működő alternatív neve. |
-| `glow_ignore_temp` | `boolean` | `false` | ha `true`, `cool` és `dry` módban hőmérséklettől függetlenül bekapcsolja a ragyogást (hasznos pl. hőmérséklet-visszajelzés nélküli mobilklímánál/párátlanítónál). |
-| `always_glow` | `boolean` | `false` | a `glow_ignore_temp` aliasként működő alternatívája. |
-
-
+| `glow_ignore_temp_modes` | `list` | `[]` | Azok az üzemmódok, amelyeknél a ragyogás nem függ a cél- és mért hőmérséklet viszonyától. |
+| `glow_ignore_temp` | `boolean` | `false` | Ha `true`, `cool` és `dry` módban hőmérséklettől függetlenül bekapcsolja a ragyogást (hasznos pl. hőmérséklet-visszajelzés nélküli mobilklímánál/párátlanítónál). |
+| `always_glow` | `boolean` | `false` | A `glow_ignore_temp` aliasként működő alternatívája. |
 
 ### Entitás-szintű mezők (`entities` elemein belül)
 
@@ -78,7 +77,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `entity` | `string` | **kötelező** | A `climate.*` entitás azonosítója. |
 | `name` | `string` | `friendly_name` | Egyedi megjelenített név. |
 | `icon` | `string` | mód ikonja | Egyedi `mdi:` ikon felülírása. |
-| `step` | `number` | kártya `step` | Csak erre az entitásra érvényes lépésköz. |
+| `step` | `number` | kártya `step` / `target_temp_step` | Csak erre az entitásra érvényes lépésköz (pl. `0.5` vagy `0.1`). |
+| `respect_entity_step` | `boolean` | kártya `respect_entity_step` | Entitás-szintű felülírás az entitás `target_temp_step` korlátjának betartására. |
 | `show_temp_control` | `boolean` | kártya `show_temp_control` | Entitás-szintű felülírás a hőfok-szabályzó megjelenítésére. |
 | `hide_temp_control` | `boolean` | `false` | Ha `true`, elrejti a sorból a `−` / `+` hőfok-szabályzót (csak módválasztó marad). |
 | `temp_unit` | `string` | kártya `temp_unit` | Entitás-szintű mértékegység (`"C"` vagy `"F"`). |
@@ -144,7 +144,8 @@ hvac_modes:                      # alternatíva: modes (ugyanazt a felülírást
   #   label: Párátlanít
   #   icon: mdi:water-percent
   #   color: "#fbc02d"
-step: 1                          # alternatíva: 0.5 (vagy entitásonként megadva)
+step: 0.5                        # alternatíva: 0.1 | 1 (vagy elhagyva az entitás target_temp_step-je)
+respect_entity_step: true        # alternatíva: false (kényszeríti a megadott lépésközt)
 scale: 1.2                       # alternatíva: 0.7–3.0 közötti érték
 # font_scale: 1.15               # alternatíva: elhagyva a scale értékét követi
 # icon_scale: 1.25               # alternatíva: elhagyva a scale értékét követi
@@ -154,11 +155,13 @@ glow_intensity: 1.1              # alternatíva: 0.2–2.5 (pl. 0.7 halványabb,
 entities:
   - entity: climate.klima_nappali
     name: Nappali
+    step: 0.1
+    # respect_entity_step: true
     # icon: mdi:air-conditioner
-    # step: 0.5
     # temp_unit: C
   - entity: climate.klima_hatso_szoba
     name: Dolgozó
+    step: 0.5
   - entity: climate.klima_haloszoba
     name: Háló
     hide_temp_control: true      # alternatíva: show_temp_control: false (csak módgombok/select)
@@ -174,7 +177,6 @@ entities:
     #   - cool
     #   - dry
 ```
-
 
 ### TODO: Üzemmód-függő külső páratartalom sparkline a klímasorokban
 
