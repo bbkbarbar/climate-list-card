@@ -1301,7 +1301,7 @@ class ClimateListCard extends HTMLElement {
     return this._config?.glow_ignore_temp_modes?.has(normMode) ?? false;
   }
 
-  _getGlowMode(mode, currentTemp, targetTemp, itemCfg) {
+  _getGlowMode(mode, currentTemp, targetTemp, itemCfg, hvacAction = null) {
     if (!this._config?.active_glow) return null;
     const normMode = String(mode || "").toLowerCase();
     if (!normMode || normMode === "off") return null;
@@ -1309,6 +1309,12 @@ class ClimateListCard extends HTMLElement {
     if (this._ignoresTempForGlow(normMode, itemCfg)) {
       return normMode;
     }
+
+    const action = String(hvacAction || "").toLowerCase();
+    if (action === "heating") return "heat";
+    if (action === "cooling") return "cool";
+    if (action === "drying") return "dry";
+    if (action === "idle" || action === "off") return null;
 
     const cur = Number(currentTemp);
     const tgt = Number(targetTemp);
@@ -2125,7 +2131,7 @@ class ClimateListCard extends HTMLElement {
     const shouldDimTemp = this._config.dim_inactive_temp && mode === "off";
     tempCtrlEl?.classList.toggle("dimmed", shouldDimTemp);
 
-    const glowMode = this._getGlowMode(mode, currentTemp, targetTemp, itemCfg);
+    const glowMode = this._getGlowMode(mode, currentTemp, targetTemp, itemCfg, stateObj.attributes.hvac_action);
     this._applyRowGlow(row, glowMode);
 
     if (fanWrapEl) {
