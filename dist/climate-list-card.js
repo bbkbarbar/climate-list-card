@@ -74,6 +74,7 @@ const I18N = {
       hideTempControl: "Hőfok-szabályzó elrejtése",
       excludeFromBulk: "Kizárás bulk-ból",
       glowIgnoreTemp: "Hőfoktól független ragyogás",
+      entityHiddenModes: "Rejtett módok (vesszővel)",
     },
     hvac: {
       off: "Ki",
@@ -149,6 +150,7 @@ const I18N = {
       hideTempControl: "Hide temp control",
       excludeFromBulk: "Exclude from bulk",
       glowIgnoreTemp: "Glow ignore temp",
+      entityHiddenModes: "Hidden modes (comma-separated)",
     },
     hvac: {
       off: "Off",
@@ -697,6 +699,7 @@ class ClimateListCardEditor extends HTMLElement {
           <input type="text" placeholder="${e.nameLabel}" value="${item.name || ""}" data-field="name" />
           <input type="text" placeholder="${e.iconLabel}" value="${item.icon || ""}" data-field="icon" />
           <input type="number" step="0.1" placeholder="${e.stepLabel}" value="${item.step ?? ""}" data-field="step" />
+          <input type="text" placeholder="${e.entityHiddenModes}" value="${Array.isArray(item.hidden_modes) ? item.hidden_modes.join(", ") : ""}" data-field="hidden_modes" />
         </div>
         <div class="entity-checks">
           <label><input type="checkbox" data-check="hide_temp_control" ${item.hide_temp_control ? "checked" : ""} /> ${e.hideTempControl}</label>
@@ -712,12 +715,18 @@ class ClimateListCardEditor extends HTMLElement {
       card.querySelectorAll("[data-field]").forEach((inp) => {
         const field = inp.dataset.field;
         inp.addEventListener("change", () => {
-          const val =
-            inp.type === "number"
-              ? inp.value === ""
-                ? undefined
-                : Number(inp.value)
-              : inp.value.trim() || undefined;
+          let val;
+          if (field === "hidden_modes") {
+            const arr = inp.value
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+            val = arr.length ? arr : undefined;
+          } else if (inp.type === "number") {
+            val = inp.value === "" ? undefined : Number(inp.value);
+          } else {
+            val = inp.value.trim() || undefined;
+          }
           this._updateEntity(idx, { [field]: val });
         });
       });
@@ -1273,9 +1282,15 @@ class ClimateListCard extends HTMLElement {
     return [...modes].sort((a, b) => rank(a) - rank(b));
   }
 
-  _getVisibleModes(modes, currentMode) {
-    const hidden = this._config?.hidden_modes;
-    const filtered = !hidden || hidden.size === 0
+  _getVisibleModes(modes, currentMode, itemCfg = null) {
+    const hidden = new Set(this._config?.hidden_modes || []);
+    const itemHidden = [
+      ...(Array.isArray(itemCfg?.hidden_modes) ? itemCfg.hidden_modes : []),
+      ...(Array.isArray(itemCfg?.exclude_modes) ? itemCfg.exclude_modes : []),
+    ];
+    itemHidden.forEach((m) => hidden.add(String(m).toLowerCase()));
+
+    const filtered = hidden.size === 0
       ? modes
       : modes.filter((m) => {
           const norm = String(m).toLowerCase();
@@ -2108,7 +2123,7 @@ class ClimateListCard extends HTMLElement {
         : null);
 
     const allModes = stateObj.attributes.hvac_modes || [];
-    const modes = this._getVisibleModes(allModes, mode);
+    const modes = this._getVisibleModes(allModes, mode, itemCfg);
 
     nameEl.textContent = itemCfg.name || stateObj.attributes.friendly_name || entityId;
     const parts = [meta.label];

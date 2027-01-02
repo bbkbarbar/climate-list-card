@@ -10,7 +10,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 - **Entitás-szintű hőfok-szabályzó elrejtés:** külön-külön is kikapcsolható a `− / +` blokk (`hide_temp_control: true` / `show_temp_control: false`), ha egy sorban csak az üzemmódválasztóra van szükség.
 - **Üzemmódváltás (`hvac_modes`):** választható legördülő (`select`) vagy színezett ikon-gombok (`buttons`) formájában, csoportos (`bulk`) fejlécgombokkal.
 - **Ventilátor-fokozat választó:** opcionálisan megjeleníthető a kiválasztott üzemmódokhoz (`fan_modes_for`).
-- **Módok elrejtése:** felesleges módok (pl. `auto`, `heat_cool`) kiszűrése a gombok/lista közül (az aktuális mód biztonsági okból mindig látható marad).
+- **Módok elrejtése:** felesleges módok (pl. `auto`, `heat_cool`) kiszűrése a gombok/lista közül (az aktuális mód biztonsági okból mindig látható marad). A módok elrejtése az egész kártyára vonatkozóan és az egyes climate entitásokra vonatkozóan is lehetséges.
+
 - **Skálázható méretezés és reszponzív elrendezés:** külön `scale`, `font_scale`, `icon_scale`, `row_height`, `rows_offset` és `layout_mode` paraméterek.
 - **Aktív fűtés/hűtés/párátlanítás belső + külső ragyogás:** színezett fény, ha a klíma aktív és a mért hőmérséklet eltér a célhőmérséklettől.
 
@@ -81,7 +82,8 @@ Kompakt, egyetlen `ha-card` keretbe rendezett **Home Assistant Lovelace** kárty
 | `respect_entity_step` | `boolean` | kártya `respect_entity_step` | Entitás-szintű felülírás az entitás `target_temp_step` korlátjának betartására. |
 | `show_temp_control` | `boolean` | kártya `show_temp_control` | Entitás-szintű felülírás a hőfok-szabályzó megjelenítésére. |
 | `hide_temp_control` | `boolean` | `false` | Ha `true`, elrejti a sorból a `−` / `+` hőfok-szabályzót (csak módválasztó marad). |
-| `temp_unit` | `string` | kártya `temp_unit` | Entitás-szintű mértékegység (`"C"` vagy `"F"`). |
+| `hide_temp_control` | `boolean` | `false` | Ha `true`, elrejti a sorból a `−` / `+` hőfok-szabályzót (csak módválasztó marad). |
+| `hidden_modes` | `list` |  `[]` | Csak az adott entitásnál elrejtendő `hvac_mode` értékek listája (pl. `auto`, `heat_cool`, `dry`). |
 
 ## Egyszerű példa (4 klíma, extrák nélkül)
 
@@ -127,7 +129,6 @@ grid_options:
   columns: full                  # JAVASOLT a túl nagy alsó padding elkerüléséhez
 hidden_modes:                    # alternatíva: exclude_modes (ugyanazt a szűrést végzi)
   - auto
-  - heat_cool
   # - dry
   # - fan_only
 hvac_modes:                      # alternatíva: modes (ugyanazt a felülírást végzi)
@@ -170,6 +171,8 @@ entities:
     # temp_unit: F
   - entity: climate.mobilklima_paratlanito
     name: Párátlanító
+    hidden_modes:
+      - heat_cool
     hide_temp_control: true
     exclude_from_bulk: true
     glow_ignore_temp: true
